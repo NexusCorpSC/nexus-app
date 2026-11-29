@@ -14,7 +14,12 @@ export function useRefreshOnReturn() {
   useEffect(
     () =>
       onReturn(() => {
-        for (const queryKey of [FRIENDS_KEY, REFINING_KEY, ["home", "squad"]]) {
+        for (const queryKey of [
+          FRIENDS_KEY,
+          REFINING_KEY,
+          ["home", "squad"],
+          ["presence", "org"],
+        ]) {
           void queryClient.invalidateQueries({ queryKey });
         }
       }),

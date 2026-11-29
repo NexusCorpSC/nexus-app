@@ -49,6 +49,11 @@ function listen() {
     hidden = document.hidden;
     update();
   });
+  // The module was loaded before anyone listened: a focus gained in between
+  // would otherwise be missed for good.
+  focused = document.hasFocus();
+  hidden = document.hidden;
+  update();
 }
 
 /** Whether the window is in front, or was a moment ago. */
@@ -91,8 +96,17 @@ export function startPolling(look: () => unknown, base: number): () => void {
     timer = setTimeout(run, pollInterval(base));
   };
 
+  // Back in front: the slow delay armed while away gives way to the usual
+  // one, counted from the last read.
   const stopReturn = onReturn(() => {
-    if (Date.now() - last >= base) run();
+    if (stopped) return;
+    const due = last + base - Date.now();
+    if (due <= 0) {
+      run();
+      return;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(run, due);
   });
   run();
 
