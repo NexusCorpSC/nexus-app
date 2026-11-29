@@ -8,6 +8,7 @@ import {
   setInvitesNotified,
 } from "@/lib/settings";
 import type { Invitation } from "@/types/nexus";
+import { startPolling } from "@/lib/polling";
 
 /** An invitation is for a session to come: two minutes is soon enough. */
 const CHECK_INTERVAL_MS = 2 * 60 * 1000;
@@ -96,11 +97,10 @@ export function useInvitationsWatcher(userId: string | null) {
       }
     };
 
-    void look();
-    const timer = setInterval(() => void look(), CHECK_INTERVAL_MS);
+    const stop = startPolling(look, CHECK_INTERVAL_MS);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [userId]);
 }

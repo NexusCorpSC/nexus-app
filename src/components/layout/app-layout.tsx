@@ -40,6 +40,7 @@ import {
 } from "@/hooks/use-refining-watcher";
 import { usePresenceRenewal } from "@/hooks/use-presence";
 import { useFriends } from "@/hooks/use-friends";
+import { useRefreshOnReturn } from "@/hooks/use-refresh-on-return";
 import {
   activeGroupForPath,
   isNavItemActive,
@@ -140,6 +141,7 @@ export default function AppLayout() {
 
   // What became of the player's contributions on the site: published, sent
   // back, an achievement, a level. Read from here, the window with the session.
+  useRefreshOnReturn();
   useContribWatcher(user?.id ?? null);
   useInvitationsWatcher(user?.id ?? null);
   useOrdersWatcher(user?.id ?? null);

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { listFriends } from "@/lib/api/friends";
+import { pollInterval } from "@/lib/polling";
 
 export const FRIENDS_KEY = ["friends"] as const;
 
@@ -15,6 +16,6 @@ export function useFriends(enabled: boolean) {
     queryKey: FRIENDS_KEY,
     queryFn: async () => (await listFriends()).friends,
     enabled,
-    refetchInterval: REFRESH_MS,
+    refetchInterval: () => pollInterval(REFRESH_MS),
   });
 }

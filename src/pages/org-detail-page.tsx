@@ -21,6 +21,7 @@ import { useMyPresence } from "@/hooks/use-presence";
 import { getLocale } from "@/i18n/locale";
 import { eventRoute, listOrgEvents } from "@/lib/api/org-events";
 import { listOrganizations } from "@/lib/api/orgs";
+import { pollInterval } from "@/lib/polling";
 import { getOrgPresence } from "@/lib/api/presence";
 import {
   formatTimeRange,
@@ -86,7 +87,7 @@ export default function OrgDetailPage() {
   const presence = useQuery({
     queryKey: ["presence", "org", orgId],
     queryFn: () => getOrgPresence(orgId),
-    refetchInterval: PRESENCE_REFRESH_MS,
+    refetchInterval: () => pollInterval(PRESENCE_REFRESH_MS),
     enabled: Boolean(orgId),
   });
 
