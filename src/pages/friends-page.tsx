@@ -23,6 +23,7 @@ import {
   getFriendCode,
   removeFriend,
 } from "@/lib/api/friends";
+import { pollInterval } from "@/lib/polling";
 import { plannedLabel } from "@/lib/presence";
 import { cn, formatElapsed } from "@/lib/utils";
 import type { Friend } from "@/types/nexus";
@@ -148,7 +149,7 @@ function FriendCodeCard() {
     queryKey: CODE_KEY,
     queryFn: async () => (await getFriendCode()).code,
     // A code someone just used is gone: the card goes back to «Générer».
-    refetchInterval: 30_000,
+    refetchInterval: () => pollInterval(30_000),
   });
   const create = useMutation({
     mutationFn: async () => (await createFriendCode()).code,

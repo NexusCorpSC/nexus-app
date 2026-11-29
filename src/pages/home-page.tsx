@@ -28,6 +28,7 @@ import {
   type Shortcuts,
 } from "@/lib/settings";
 import { cn } from "@/lib/utils";
+import { pollInterval } from "@/lib/polling";
 import { showOverlay, type OverlayLabel } from "@/lib/windows";
 import type { Squad } from "@/types/nexus";
 import { useTelemetry } from "@/hooks/use-telemetry";
@@ -231,7 +232,7 @@ function SquadCard({
     queryKey: ["home", "squad"],
     queryFn: () => getMySquad(null),
     enabled: signedIn,
-    refetchInterval: SQUAD_REFRESH_MS,
+    refetchInterval: () => pollInterval(SQUAD_REFRESH_MS),
   });
 
   const squad: Squad | null = query.data?.squad ?? null;

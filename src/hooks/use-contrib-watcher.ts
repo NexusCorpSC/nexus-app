@@ -8,6 +8,7 @@ import {
   setContribSince,
 } from "@/lib/settings";
 import type { ContribEvent } from "@/types/nexus";
+import { startPolling } from "@/lib/polling";
 
 /** Between two reads: a review is a matter of hours, not seconds. */
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
@@ -98,12 +99,11 @@ export function useContribWatcher(userId: string | null) {
       }
     };
 
-    void look();
-    const timer = setInterval(() => void look(), CHECK_INTERVAL_MS);
+    const stop = startPolling(look, CHECK_INTERVAL_MS);
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [userId]);
 }

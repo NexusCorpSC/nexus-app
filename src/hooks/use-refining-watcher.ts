@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { translator } from "@/i18n/translate";
 import { listRefiningJobs } from "@/lib/api/refining";
 import { notify } from "@/lib/notifications";
+import { pollInterval } from "@/lib/polling";
 import {
   isFinished,
   REFINING_KEY,
@@ -40,7 +41,7 @@ export function useRefiningJobs(userId: string | null | undefined) {
     queryKey: [...REFINING_KEY, userId],
     queryFn: listRefiningJobs,
     enabled: Boolean(userId),
-    refetchInterval: REFRESH_MS,
+    refetchInterval: () => pollInterval(REFRESH_MS),
   });
 }
 

@@ -11,6 +11,7 @@ import {
 } from "@/lib/settings";
 import { formatNumber } from "@/lib/utils";
 import type { RequestNotice } from "@/types/requests";
+import { startPolling } from "@/lib/polling";
 
 /** A request is answered in minutes: the site is read every minute. */
 const CHECK_INTERVAL_MS = 60 * 1000;
@@ -117,12 +118,11 @@ export function useRequestsWatcher(userId: string | null) {
       }
     };
 
-    void look();
-    const timer = setInterval(() => void look(), CHECK_INTERVAL_MS);
+    const stop = startPolling(look, CHECK_INTERVAL_MS);
 
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [userId, queryClient]);
 }
