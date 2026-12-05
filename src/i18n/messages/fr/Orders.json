@@ -52,5 +52,115 @@
     },
     "backlogTitle": "Commandes",
     "backlog": "{count, plural, one {# autre nouvelle sur vos commandes.} other {# autres nouvelles sur vos commandes.}}"
+  },
+  "detail": {
+    "back": "Retour aux commandes",
+    "titleDirect": "Commande",
+    "titleCustom": "Demande sur mesure",
+    "number": "N° {number}",
+    "onSite": "Sur le site",
+    "nextStep": "Prochaine étape :",
+    "progress": "Avancement",
+    "thread": "Fil de la commande",
+    "quoteOf": "Devis : {amount} aUEC",
+    "send": "Envoyer",
+    "quoteLabel": "Montant du devis (aUEC)",
+    "contents": "Contenu",
+    "total": "Total",
+    "paymentNote": "Rien n'est payé ici : le paiement se fait en jeu, à la remise.",
+    "write": {
+      "buyer": "Écrire au magasin…",
+      "seller": "Écrire à l'acheteur…"
+    },
+    "roles": {
+      "buyer": "Acheteur",
+      "seller": "Magasin"
+    },
+    "errors": {
+      "NOT_ALLOWED": "Cette étape n'est plus possible : la commande a changé.",
+      "NOT_ENOUGH_STOCK": "Le stock ne suffit plus pour confirmer.",
+      "INVALID_QUOTE": "Montant de devis invalide.",
+      "MESSAGE_REQUIRED": "Écrivez un message.",
+      "INVALID_DATE": "Date invalide.",
+      "CLOSED": "La commande est close.",
+      "generic": "L'action n'a pas abouti. Réessayez."
+    },
+    "meeting": {
+      "title": "Rendez-vous",
+      "noTime": "Heure à convenir",
+      "proposed": "Lieu proposé par l'acheteur",
+      "addContact": {
+        "buyer": "Ajoutez le vendeur en contact en jeu :",
+        "seller": "Ajoutez l'acheteur en contact en jeu :"
+      },
+      "noHandle": {
+        "buyer": "Le vendeur n'a pas renseigné son pseudo RSI : demandez-le dans le fil.",
+        "seller": "L'acheteur n'a pas renseigné son pseudo RSI : demandez-le dans le fil."
+      },
+      "ownMissing": "Votre pseudo RSI n'est pas renseigné : ajoutez-le sur votre profil du site.",
+      "copy": "Copier {handle}",
+      "set": "Fixer le rendez-vous",
+      "edit": "Changer le rendez-vous",
+      "when": "Date et heure",
+      "spot": "Précision du lieu",
+      "spotPlaceholder": "Hangar 03, quai B…",
+      "save": "Enregistrer",
+      "cancel": "Annuler"
+    },
+    "next": {
+      "buyer": {
+        "PENDING": "Le magasin doit confirmer la commande",
+        "QUOTED": "Acceptez ou refusez le devis",
+        "CONFIRMED": "Le magasin prépare la commande",
+        "ACCEPTED": "Le magasin prépare la commande",
+        "READY": "Retrouvez le vendeur au rendez-vous",
+        "DELIVERED": "Commande remise",
+        "REFUSED": "Commande close",
+        "CANCELLED": "Commande close"
+      },
+      "seller": {
+        "PENDING": "À vous de confirmer ou de refuser",
+        "QUOTED": "L'acheteur doit répondre au devis",
+        "CONFIRMED": "Préparez la commande, puis marquez-la prête",
+        "ACCEPTED": "Préparez la commande, puis marquez-la prête",
+        "READY": "Remettez la commande au rendez-vous",
+        "DELIVERED": "Commande remise",
+        "REFUSED": "Commande close",
+        "CANCELLED": "Commande close"
+      }
+    },
+    "steps": {
+      "0": "Demandée",
+      "1": "Devis",
+      "2": "Confirmée",
+      "3": "Prête",
+      "4": "Remise"
+    },
+    "events": {
+      "PENDING": "{name} a passé la commande",
+      "QUOTED": "{name} a envoyé un devis",
+      "CONFIRMED": "{name} a confirmé la commande, la quantité est réservée",
+      "ACCEPTED": "{name} a accepté le devis",
+      "READY": "{name} indique que la commande est prête",
+      "DELIVERED": "{name} a remis la commande",
+      "REFUSED": "{name} a refusé la commande",
+      "CANCELLED": "{name} a annulé la commande"
+    },
+    "actions": {
+      "confirm": "Confirmer",
+      "quote": "Envoyer le devis",
+      "accept": "Accepter le devis",
+      "decline": "Décliner le devis",
+      "refuse": "Refuser la commande",
+      "cancel": "Annuler la commande",
+      "ready": "Marquer prête",
+      "deliver": "Marquer remise"
+    },
+    "confirm": {
+      "refuse": "Confirmer le refus",
+      "cancel": "Confirmer l'annulation",
+      "decline": "Confirmer",
+      "deliver": "Confirmer la remise ?"
+    }
   }
 }

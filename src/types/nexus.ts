@@ -1935,8 +1935,17 @@ export type OrderStatus =
   | "CANCELLED";
 
 /** An order as the app lists it: placed by the reader, or received by a shop. */
+/** The hand-over rendez-vous the shop sets: a time and the exact spot. */
+export type OrderMeeting = {
+  at?: string;
+  spot?: string;
+};
+
 export type AppOrder = {
   id: string;
+  /** The short number to quote in game («1042»); older sites omit it. */
+  reference?: string;
+  meeting?: OrderMeeting;
   shopId: string;
   shopName: string;
   buyerName: string;
@@ -1951,6 +1960,56 @@ export type AppOrder = {
   /** The order's page on the site, the buyer's or the shop's. */
   path: string;
 };
+
+export type OrderRole = "buyer" | "seller";
+
+export type OrderAction =
+  | "confirm"
+  | "quote"
+  | "accept"
+  | "decline"
+  | "refuse"
+  | "cancel"
+  | "ready"
+  | "deliver";
+
+/** A message, a quote or a change of step, in the order of the thread. */
+export type OrderEntry = {
+  id: string;
+  at: string;
+  role: OrderRole;
+  authorName: string;
+  kind: "message" | "quote" | "status";
+  body?: string;
+  quote?: number;
+  status?: OrderStatus;
+};
+
+export type OrderLine = {
+  listingId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+};
+
+/** One order seen from the reader's side (`GET /api/me/orders/:id`). */
+export type AppOrderDetail = AppOrder & {
+  role: OrderRole;
+  lines: OrderLine[];
+  pickupPlace?: { name: string; system?: string; proposed?: boolean };
+  timeline: OrderEntry[];
+  /** What the reader may do now, as the site offers it. */
+  actions: OrderAction[];
+  /** The other side's RSI handles, once the order holds. */
+  counterpartHandles: string[];
+  ownHandleMissing: boolean;
+};
+
+/** What the app may send on an order (`POST /api/me/orders/:id`). */
+export type OrderCommand =
+  | { type: "message"; body: string }
+  | { type: "action"; action: OrderAction; message?: string; quote?: number }
+  | { type: "meeting"; at?: string; spot?: string };
 
 /** An order received by a shop, or a step taken by the other party. */
 export type AppOrderEvent = {

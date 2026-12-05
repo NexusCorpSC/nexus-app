@@ -52,5 +52,115 @@
     },
     "backlogTitle": "Pedidos",
     "backlog": "{count, plural, one {# novedad más sobre tus pedidos.} other {# novedades más sobre tus pedidos.}}"
+  },
+  "detail": {
+    "back": "Volver a los pedidos",
+    "titleDirect": "Pedido",
+    "titleCustom": "Pedido a medida",
+    "number": "N.º {number}",
+    "onSite": "En la web",
+    "nextStep": "Siguiente paso:",
+    "progress": "Progreso",
+    "thread": "Hilo del pedido",
+    "quoteOf": "Presupuesto: {amount} aUEC",
+    "send": "Enviar",
+    "quoteLabel": "Importe del presupuesto (aUEC)",
+    "contents": "Contenido",
+    "total": "Total",
+    "paymentNote": "Aquí no se paga nada: el pago se hace en el juego, en la entrega.",
+    "write": {
+      "buyer": "Escribir a la tienda…",
+      "seller": "Escribir al comprador…"
+    },
+    "roles": {
+      "buyer": "Comprador",
+      "seller": "Tienda"
+    },
+    "errors": {
+      "NOT_ALLOWED": "Este paso ya no es posible: el pedido ha cambiado.",
+      "NOT_ENOUGH_STOCK": "No queda stock suficiente para confirmar.",
+      "INVALID_QUOTE": "Importe de presupuesto no válido.",
+      "MESSAGE_REQUIRED": "Escribe un mensaje.",
+      "INVALID_DATE": "Fecha no válida.",
+      "CLOSED": "El pedido está cerrado.",
+      "generic": "No ha funcionado. Inténtalo de nuevo."
+    },
+    "meeting": {
+      "title": "Cita",
+      "noTime": "Hora por acordar",
+      "proposed": "Lugar propuesto por el comprador",
+      "addContact": {
+        "buyer": "Añade al vendedor como contacto en el juego:",
+        "seller": "Añade al comprador como contacto en el juego:"
+      },
+      "noHandle": {
+        "buyer": "El vendedor no ha indicado su handle de RSI: pídelo en el hilo.",
+        "seller": "El comprador no ha indicado su handle de RSI: pídelo en el hilo."
+      },
+      "ownMissing": "Tu handle de RSI no está indicado: añádelo en tu perfil de la web.",
+      "copy": "Copiar {handle}",
+      "set": "Fijar la cita",
+      "edit": "Cambiar la cita",
+      "when": "Fecha y hora",
+      "spot": "Lugar exacto",
+      "spotPlaceholder": "Hangar 03, plataforma B…",
+      "save": "Guardar",
+      "cancel": "Cancelar"
+    },
+    "next": {
+      "buyer": {
+        "PENDING": "La tienda debe confirmar el pedido",
+        "QUOTED": "Acepta o rechaza el presupuesto",
+        "CONFIRMED": "La tienda prepara el pedido",
+        "ACCEPTED": "La tienda prepara el pedido",
+        "READY": "Reúnete con el vendedor en la cita",
+        "DELIVERED": "Pedido entregado",
+        "REFUSED": "Pedido cerrado",
+        "CANCELLED": "Pedido cerrado"
+      },
+      "seller": {
+        "PENDING": "Confírmalo o recházalo",
+        "QUOTED": "El comprador debe responder al presupuesto",
+        "CONFIRMED": "Prepara el pedido y márcalo listo",
+        "ACCEPTED": "Prepara el pedido y márcalo listo",
+        "READY": "Entrega el pedido en la cita",
+        "DELIVERED": "Pedido entregado",
+        "REFUSED": "Pedido cerrado",
+        "CANCELLED": "Pedido cerrado"
+      }
+    },
+    "steps": {
+      "0": "Solicitado",
+      "1": "Presupuesto",
+      "2": "Confirmado",
+      "3": "Listo",
+      "4": "Entregado"
+    },
+    "events": {
+      "PENDING": "{name} hizo el pedido",
+      "QUOTED": "{name} envió un presupuesto",
+      "CONFIRMED": "{name} confirmó el pedido, la cantidad está reservada",
+      "ACCEPTED": "{name} aceptó el presupuesto",
+      "READY": "{name} indica que el pedido está listo",
+      "DELIVERED": "{name} entregó el pedido",
+      "REFUSED": "{name} rechazó el pedido",
+      "CANCELLED": "{name} canceló el pedido"
+    },
+    "actions": {
+      "confirm": "Confirmar",
+      "quote": "Enviar presupuesto",
+      "accept": "Aceptar presupuesto",
+      "decline": "Rechazar presupuesto",
+      "refuse": "Rechazar pedido",
+      "cancel": "Cancelar pedido",
+      "ready": "Marcar listo",
+      "deliver": "Marcar entregado"
+    },
+    "confirm": {
+      "refuse": "Confirmar el rechazo",
+      "cancel": "Confirmar la cancelación",
+      "decline": "Confirmar",
+      "deliver": "¿Confirmar la entrega?"
+    }
   }
 }

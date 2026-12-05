@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -15,8 +16,8 @@ import {
 import { getMyOrders } from "@/lib/api/orders";
 import {
   OPEN_STATUSES,
-  openOrder,
   ORDERS_KEY,
+  orderRoute,
   STATUS_TONES,
   type StatusTone,
 } from "@/lib/orders";
@@ -37,8 +38,8 @@ type Tab = `received:${string}` | "placed";
 
 /**
  * The reader's marketplace orders: those their shops received, shop by shop,
- * and those they placed. The marketplace itself stays on the site, where
- * «Open» leads.
+ * and those they placed. «Open» leads to the order's page in the app, where
+ * the reader replies and takes the next step; browsing stays on the site.
  */
 export default function OrdersPage() {
   const t = useTranslations("Orders");
@@ -150,6 +151,7 @@ function OrderList({
   side: "placed" | "received";
 }) {
   const t = useTranslations("Orders");
+  const navigate = useNavigate();
   return (
     <ul className="flex flex-col gap-2">
       {orders.map((order) => (
@@ -159,6 +161,11 @@ function OrderList({
         >
           <div className="min-w-0">
             <div className="truncate font-semibold text-nexus-bright">
+              {order.reference ? (
+                <span className="mr-2 font-mono text-xs font-normal text-nexus-muted">
+                  {t("detail.number", { number: order.reference })}
+                </span>
+              ) : null}
               {side === "placed" ? order.shopName : order.buyerName}
             </div>
             <div className="truncate text-xs text-nexus-muted">
@@ -175,7 +182,7 @@ function OrderList({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => void openOrder(order.path)}
+            onClick={() => navigate(orderRoute(order.id))}
           >
             {t("openOrder")}
           </Button>

@@ -45,3 +45,20 @@ export const OPEN_STATUSES: OrderStatus[] = [
   "ACCEPTED",
   "READY",
 ];
+
+/** The query of one order's page in the app. */
+export function orderDetailKey(orderId: string) {
+  return [...ORDERS_KEY, "detail", orderId] as const;
+}
+
+/** The app's own page of an order. */
+export function orderRoute(orderId: string) {
+  return `/orders/${encodeURIComponent(orderId)}`;
+}
+
+/** The error code the site answered with, when it gave one. */
+export function orderErrorCode(cause: unknown): string | null {
+  const body = (cause as { body?: unknown } | null)?.body;
+  const code = (body as { error?: unknown } | null)?.error;
+  return typeof code === "string" && /^[A-Z_]+$/.test(code) ? code : null;
+}
