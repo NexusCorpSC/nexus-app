@@ -52,5 +52,115 @@
     },
     "backlogTitle": "Orders",
     "backlog": "{count, plural, one {# more update on your orders.} other {# more updates on your orders.}}"
+  },
+  "detail": {
+    "back": "Back to orders",
+    "titleDirect": "Order",
+    "titleCustom": "Custom request",
+    "number": "No. {number}",
+    "onSite": "On the site",
+    "nextStep": "Next step:",
+    "progress": "Progress",
+    "thread": "Order thread",
+    "quoteOf": "Quote: {amount} aUEC",
+    "send": "Send",
+    "quoteLabel": "Quote amount (aUEC)",
+    "contents": "Contents",
+    "total": "Total",
+    "paymentNote": "Nothing is paid here: payment happens in game, on hand-over.",
+    "write": {
+      "buyer": "Write to the shop…",
+      "seller": "Write to the buyer…"
+    },
+    "roles": {
+      "buyer": "Buyer",
+      "seller": "Shop"
+    },
+    "errors": {
+      "NOT_ALLOWED": "This step is no longer possible: the order changed.",
+      "NOT_ENOUGH_STOCK": "Not enough stock left to confirm.",
+      "INVALID_QUOTE": "Invalid quote amount.",
+      "MESSAGE_REQUIRED": "Write a message.",
+      "INVALID_DATE": "Invalid date.",
+      "CLOSED": "The order is closed.",
+      "generic": "That didn't go through. Try again."
+    },
+    "meeting": {
+      "title": "Rendez-vous",
+      "noTime": "Time to agree on",
+      "proposed": "Place proposed by the buyer",
+      "addContact": {
+        "buyer": "Add the seller as a contact in game:",
+        "seller": "Add the buyer as a contact in game:"
+      },
+      "noHandle": {
+        "buyer": "The seller hasn't set an RSI handle: ask for it in the thread.",
+        "seller": "The buyer hasn't set an RSI handle: ask for it in the thread."
+      },
+      "ownMissing": "Your RSI handle isn't set: add it on your profile on the site.",
+      "copy": "Copy {handle}",
+      "set": "Set the rendez-vous",
+      "edit": "Change the rendez-vous",
+      "when": "Date and time",
+      "spot": "Exact spot",
+      "spotPlaceholder": "Hangar 03, pad B…",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "next": {
+      "buyer": {
+        "PENDING": "The shop has to confirm the order",
+        "QUOTED": "Accept or decline the quote",
+        "CONFIRMED": "The shop is preparing the order",
+        "ACCEPTED": "The shop is preparing the order",
+        "READY": "Meet the seller at the rendez-vous",
+        "DELIVERED": "Order handed over",
+        "REFUSED": "Order closed",
+        "CANCELLED": "Order closed"
+      },
+      "seller": {
+        "PENDING": "Confirm or refuse it",
+        "QUOTED": "The buyer has to answer the quote",
+        "CONFIRMED": "Prepare the order, then mark it ready",
+        "ACCEPTED": "Prepare the order, then mark it ready",
+        "READY": "Hand the order over at the rendez-vous",
+        "DELIVERED": "Order handed over",
+        "REFUSED": "Order closed",
+        "CANCELLED": "Order closed"
+      }
+    },
+    "steps": {
+      "0": "Requested",
+      "1": "Quote",
+      "2": "Confirmed",
+      "3": "Ready",
+      "4": "Handed over"
+    },
+    "events": {
+      "PENDING": "{name} placed the order",
+      "QUOTED": "{name} sent a quote",
+      "CONFIRMED": "{name} confirmed the order, the quantity is reserved",
+      "ACCEPTED": "{name} accepted the quote",
+      "READY": "{name} marked the order as ready",
+      "DELIVERED": "{name} handed the order over",
+      "REFUSED": "{name} refused the order",
+      "CANCELLED": "{name} cancelled the order"
+    },
+    "actions": {
+      "confirm": "Confirm",
+      "quote": "Send quote",
+      "accept": "Accept quote",
+      "decline": "Decline quote",
+      "refuse": "Refuse order",
+      "cancel": "Cancel order",
+      "ready": "Mark ready",
+      "deliver": "Mark handed over"
+    },
+    "confirm": {
+      "refuse": "Confirm refusal",
+      "cancel": "Confirm cancellation",
+      "decline": "Confirm",
+      "deliver": "Confirm the hand-over?"
+    }
   }
 }
