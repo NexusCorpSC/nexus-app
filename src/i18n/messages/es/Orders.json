@@ -81,7 +81,7 @@
       "NOT_ENOUGH_STOCK": "No queda stock suficiente para confirmar.",
       "INVALID_QUOTE": "Importe de presupuesto no válido.",
       "MESSAGE_REQUIRED": "Escribe un mensaje.",
-      "INVALID_DATE": "Fecha no válida.",
+      "INVALID_DATE": "Fecha no válida: elige una hora entre ayer y los próximos 90 días.",
       "CLOSED": "El pedido está cerrado.",
       "generic": "No ha funcionado. Inténtalo de nuevo."
     },
@@ -105,7 +105,8 @@
       "spot": "Lugar exacto",
       "spotPlaceholder": "Hangar 03, plataforma B…",
       "save": "Guardar",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "unverified": "Handle declarado por el jugador, sin verificar: compruébalo en el juego."
     },
     "next": {
       "buyer": {
@@ -144,7 +145,9 @@
       "READY": "{name} indica que el pedido está listo",
       "DELIVERED": "{name} entregó el pedido",
       "REFUSED": "{name} rechazó el pedido",
-      "CANCELLED": "{name} canceló el pedido"
+      "CANCELLED": "{name} canceló el pedido",
+      "meetingSet": "{name} fijó la cita",
+      "meetingCleared": "{name} quitó la cita"
     },
     "actions": {
       "confirm": "Confirmar",
