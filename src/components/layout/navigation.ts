@@ -3,6 +3,7 @@ import {
   BookOpen,
   Bot,
   Building2,
+  BriefcaseBusiness,
   ClipboardList,
   Coins,
   Compass,
@@ -44,6 +45,7 @@ export type NavKey =
   | "inventory"
   | "orders"
   | "requests"
+  | "jobBoard"
   | "refining"
   | "reputations"
   | "friends"
@@ -153,6 +155,12 @@ export const NAV_GROUPS: NavGroup[] = [
         // Personal events outside an organization still live under Community.
         alsoMatches: ["/events"],
       },
+      {
+        to: "/job-board",
+        label: "jobBoard",
+        icon: BriefcaseBusiness,
+        requiresAuth: true,
+      },
     ],
   },
 ];
@@ -175,6 +183,7 @@ export type DrawerOverlayKey =
   | "nps"
   | "radar"
   | "halo"
+  | "jobs"
   | "plan"
   | "notes"
   | "cargo"
@@ -193,6 +202,7 @@ export const DRAWER_OVERLAYS: {
   { label: "nps", key: "nps", icon: Compass, shortcut: "nps" },
   { label: "radar", key: "radar", icon: Radar, shortcut: "radar" },
   { label: "halo", key: "halo", icon: Orbit, shortcut: "halo" },
+  { label: "jobs", key: "jobs", icon: BriefcaseBusiness, shortcut: "jobs" },
   { label: "plan", key: "plan", icon: RouteIcon, shortcut: "plan" },
   { label: "notes", key: "notes", icon: NotebookPen, shortcut: "notes" },
   { label: "cargo", key: "cargo", icon: Container, shortcut: "cargo" },

@@ -213,7 +213,14 @@
       "get_leaderboard": "Lecture du classement des contributeurs",
       "game_status": "Lecture de la télémétrie du jeu",
       "game_list_actions": "Liste des actions du jeu",
-      "game_trigger_action": "Action en jeu"
+      "game_trigger_action": "Action en jeu",
+      "search_org_contracts": "Lecture du Job Board",
+      "get_org_contract": "Lecture du contrat",
+      "create_org_contract": "Publication du contrat",
+      "take_contract": "Engagement sur le contrat",
+      "declare_contract_delivery": "Déclaration de la livraison",
+      "review_contract_delivery": "Validation de la livraison",
+      "close_org_contract": "Clôture du contrat"
     }
   },
   "errors": {

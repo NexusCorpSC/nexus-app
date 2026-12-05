@@ -39,6 +39,9 @@ pub(crate) struct NativeLabels {
     /// Missing from what a frontend older than the Aaron Halo navigator sends.
     #[serde(default = "default_halo_label")]
     pub halo: String,
+    /// Missing from what a frontend older than the Job Board sends.
+    #[serde(default = "default_jobs_label")]
+    pub jobs: String,
     pub quit: String,
     pub capture_failed: String,
     pub ocr_failed: String,
@@ -62,6 +65,7 @@ impl Default for NativeLabels {
             chat: default_chat_label(),
             radar: default_radar_label(),
             halo: default_halo_label(),
+            jobs: default_jobs_label(),
             quit: "Quitter Nexus App".into(),
             capture_failed: "Capture impossible".into(),
             ocr_failed: "Lecture du texte impossible".into(),
@@ -80,6 +84,10 @@ fn default_radar_label() -> String {
 
 fn default_halo_label() -> String {
     "Aaron Halo".into()
+}
+
+fn default_jobs_label() -> String {
+    "Mes contrats".into()
 }
 
 fn default_chat_label() -> String {

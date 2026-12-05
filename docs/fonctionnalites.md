@@ -834,3 +834,28 @@ marqueur, point saisi, joueur).
   la superposition.
 - Un champ colle une ligne `/showlocation` ou `Zone: SolarSystem… Pos:` comme
   destination du NPS, dans le système choisi.
+
+## Job Board
+
+Les contrats d'orga du site (`/orgs/<id>/job-board`), dans l'app : page
+`/job-board` (choix de l'orga, onglets Tableau, Mes engagements, À valider,
+Terminés) et fiche `/job-board/:id` (engagement, créneaux, déclaration,
+validation). Publier, modifier et le classement du mérite restent sur le site.
+
+- `use-job-board-watcher.ts` lit `GET /api/me/job-board?since=` chaque minute
+  (repère `jobBoardSince`, réglage `jobNotifications`) et notifie : nouveau
+  contrat, livraison à valider, validée, refusée, payée, promesse libérée.
+- Journal du jeu : `game_log.rs` reconnaît « Contract Complete: <titre> » et
+  son `MissionId` et l'envoie sur `game-log://mission`. `use-game-log.ts` le
+  rapproche des contrats de mission ouverts (titre de la mission ou du
+  contrat) et propose une notification qui ouvre la fiche avec `mission`,
+  `run` et `at`. La livraison porte `proof.gameLog.runId` : le site refuse de
+  compter deux fois le même identifiant pour un contrat (mission partagée).
+  Hypothèse à vérifier en jeu : tous les membres d'une mission partagée
+  reçoivent le même `MissionId`.
+- Patrouille : démarrée depuis la fiche ou la superposition, elle est gardée
+  dans le store `jobPatrol` ; la fenêtre principale y ajoute les relevés
+  `nps://position` (un toutes les 15 s, 500 au plus) et l'évènement
+  `job-board://patrol` redessine les fenêtres. Déclarer joint les relevés
+  (`proof.patrol`), que le site compare au lieu.
+- Superposition **Mes contrats** (`Ctrl+Shift+T`, fenêtre `jobs`).

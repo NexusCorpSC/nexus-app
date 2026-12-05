@@ -1,0 +1,180 @@
+{
+  "title": "Job Board",
+  "subtitle": "Your org's contracts: collections, missions, patrols and tasks to take.",
+  "merit": "Ranking",
+  "publish": "Publish on the site",
+  "noOrg": "No organization",
+  "noOrgHint": "The Job Board is for members of an organization.",
+  "org": "Org",
+  "tabsLabel": "View",
+  "tabs": {
+    "board": "Board",
+    "mine": "My commitments",
+    "review": "To validate",
+    "done": "Finished"
+  },
+  "search": "Search a contract",
+  "kinds": {
+    "all": "All",
+    "collect": "Collection",
+    "mission": "Mission",
+    "patrol": "Patrol",
+    "task": "Task"
+  },
+  "modes": {
+    "solo": "Individual",
+    "team": "Team"
+  },
+  "empty": {
+    "board": "No open contract yet.",
+    "mine": "You are not engaged on any contract.",
+    "review": "No delivery to validate.",
+    "done": "No finished contract."
+  },
+  "status": {
+    "OPEN": "Open",
+    "TAKEN": "Taken",
+    "FILLED": "Filled",
+    "EXPIRED": "Expired",
+    "CLOSED": "Closed"
+  },
+  "deliveryStatus": {
+    "PENDING": "To validate",
+    "VALIDATED": "Validated",
+    "REFUSED": "Refused",
+    "WITHDRAWN": "Withdrawn"
+  },
+  "object": {
+    "collect": "{quantity} of {name}",
+    "mission": "{count, plural, one {# time} other {# times}} “{mission}”",
+    "patrol": "{count, plural, one {# slot} other {# slots}} · {place}",
+    "task": "{count, plural, one {# time} other {# times}}"
+  },
+  "reward": {
+    "perUnit": "{amount} aUEC / {unit}",
+    "unitShort": "unit",
+    "pool": "Pool {amount} aUEC"
+  },
+  "progress": "{done} / {target} validated",
+  "minQuality": "Q ≥ {quality}",
+  "meritEach": "{merit} merit / unit",
+  "due": "before {date}",
+  "deliveredBy": "{name} · {quantity}",
+  "nearShort": "Nearby mission",
+  "myPart": "My part: {promised} promised, {validated} validated",
+  "myPending": "{quantity} waiting for validation",
+  "supply": "Your inventory holds {quantity}",
+  "open": "Open",
+  "engage": "Engage",
+  "back": "Job Board",
+  "receiver": "Receiver: {name}",
+  "recurrence": "Renewed every {days} d (next on {date})",
+  "commitments": "Commitments",
+  "noCommitment": "Nobody is engaged yet.",
+  "partLine": "{promised} promised · {validated} validated",
+  "deliveries": "Deliveries",
+  "noDelivery": "No delivery declared.",
+  "engageFirst": "Mission “{mission}” completed in game: engage on the contract to declare it.",
+  "myEngagement": "My commitment",
+  "leave": "Disengage",
+  "promised": "I plan to deliver",
+  "promiseHint": "A promise blocks nothing: only validated deliveries fill the contract.",
+  "takeSlot": "Take a slot to engage.",
+  "notOpen": "This contract is no longer open.",
+  "slots": "Slots",
+  "slotFree": "Free",
+  "giveSlot": "Give back",
+  "takeSlotButton": "Take",
+  "patrol": {
+    "title": "Patrol",
+    "hint": "Start the patrol: the NPS fixes taken meanwhile are attached to the delivery to help the validator.",
+    "running": "Running for {since} · {fixes, plural, =0 {no NPS fix} one {# NPS fix} other {# NPS fixes}}",
+    "other": "Another patrol is running ({title}): starting this one replaces it.",
+    "start": "Start the patrol",
+    "stop": "Stop"
+  },
+  "declare": {
+    "title": "Declare a delivery",
+    "fromLog": "Read in the game log: “{mission}” completed. A shared mission counts once.",
+    "fromPatrol": "{fixes, plural, =0 {No NPS fix} one {# NPS fix attached} other {# NPS fixes attached}} to the delivery.",
+    "lot": "Lot from my inventory",
+    "noLot": "No lot",
+    "quantity": "Quantity",
+    "quality": "Quality",
+    "slot": "Slot",
+    "how": "Hand-over",
+    "note": "Note",
+    "hint": "The receiver confirms the delivery by hand.",
+    "submit": "Declare"
+  },
+  "how": {
+    "deposit": "Deposit",
+    "hand": "In person",
+    "parcel": "Parcel",
+    "other": "Other"
+  },
+  "lot": "Lot {name}",
+  "proof": {
+    "gameLog": "Game log: {mission}",
+    "patrol": "{fixes, plural, one {# NPS fix} other {# NPS fixes}}",
+    "patrolNear": "{fixes, plural, one {# NPS fix} other {# NPS fixes}}, {near} within 5 km (closest {km} km)",
+    "near": "Same mission declared by {name} shortly before or after"
+  },
+  "validatedLine": "{quantity} validated · {merit} merit",
+  "paid": "paid",
+  "refuseReason": "Reason for refusal",
+  "refuse": "Refuse",
+  "cancel": "Cancel",
+  "validateQuantity": "Quantity to validate",
+  "validate": "Validate",
+  "markPaid": "Mark paid",
+  "withdraw": "Withdraw",
+  "openOnSite": "Open on the site",
+  "edit": "Edit on the site",
+  "reopen": "Reopen",
+  "close": "Close the contract",
+  "errors": {
+    "invalid": "Value refused.",
+    "notFound": "Contract not found.",
+    "notMember": "For members of the org only.",
+    "notEditor": "For the org's editors only.",
+    "notReviewer": "Only the receiver and the editors validate.",
+    "closed": "This contract is no longer open.",
+    "taken": "Another member already took this contract.",
+    "full": "The contract already has all its participants.",
+    "slotTaken": "This slot is already taken or declared.",
+    "cap": "Over the per-player maximum.",
+    "notYours": "This is not your delivery.",
+    "alreadyReviewed": "This delivery was already handled.",
+    "missionCounted": "This shared mission is already counted for this contract.",
+    "tooMany": "Too many deliveries today.",
+    "unknown": "The operation failed."
+  },
+  "notify": {
+    "contract": "New contract from {name}",
+    "delivery": "{name} delivered, to validate",
+    "validated": "Delivery validated by {name}",
+    "merit": "+{merit} merit",
+    "refused": "Delivery refused by {name}",
+    "released": "Your promise was released",
+    "filled": "Contract filled",
+    "paid": "Delivery paid by {name}",
+    "backlogTitle": "Job Board",
+    "backlog": "{count, plural, one {# more update} other {# more updates}} on the Job Board"
+  },
+  "gameLog": {
+    "title": "Mission completed",
+    "body": "“{mission}” may count for the contract “{contract}”. Open to declare it."
+  },
+  "overlay": {
+    "title": "My contracts",
+    "close": "Close",
+    "patrol": "Patrol: {title}",
+    "declare": "Declare",
+    "toReview": "{count, plural, one {# delivery to validate} other {# deliveries to validate}}",
+    "loading": "Loading…",
+    "error": "The Job Board cannot be reached.",
+    "empty": "No contract in progress. Open the Job Board to take one.",
+    "left": "Left to deliver: {quantity}"
+  }
+}

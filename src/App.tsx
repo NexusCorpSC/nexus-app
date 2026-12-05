@@ -29,6 +29,8 @@ import FriendsPage from "@/pages/friends-page";
 import OrdersPage from "@/pages/orders-page";
 import RequestDetailPage from "@/pages/request-detail-page";
 import RequestsPage from "@/pages/requests-page";
+import JobBoardPage from "@/pages/job-board-page";
+import JobBoardDetailPage from "@/pages/job-board-detail-page";
 import RefiningPage from "@/pages/refining-page";
 import SettingsPage from "@/pages/settings-page";
 import HomePage from "@/pages/home-page";
@@ -48,6 +50,7 @@ import MapOverlayPage from "@/pages/map-overlay-page";
 import NpsOverlayPage from "@/pages/nps-overlay-page";
 import RadarOverlayPage from "@/pages/radar-overlay-page";
 import HaloOverlayPage from "@/pages/halo-overlay-page";
+import JobsOverlayPage from "@/pages/jobs-overlay-page";
 import RadialOverlayPage from "@/pages/radial-overlay-page";
 // Loaded on first visit too: the AI SDK and the Markdown renderer are only
 // needed by the chat, in the main window and over the game.
@@ -77,6 +80,7 @@ export default function App() {
       <Route path="nps-overlay" element={<NpsOverlayPage />} />
       <Route path="radar-overlay" element={<RadarOverlayPage />} />
       <Route path="halo-overlay" element={<HaloOverlayPage />} />
+      <Route path="jobs-overlay" element={<JobsOverlayPage />} />
       <Route path="radial" element={<RadialOverlayPage />} />
       <Route
         path="chat-overlay"
@@ -144,6 +148,8 @@ export default function App() {
           <Route path="orders" element={<OrdersPage />} />
           <Route path="requests" element={<RequestsPage />} />
           <Route path="requests/:requestId" element={<RequestDetailPage />} />
+          <Route path="job-board" element={<JobBoardPage />} />
+          <Route path="job-board/:contractId" element={<JobBoardDetailPage />} />
           <Route path="refining" element={<RefiningPage />} />
           <Route path="markers" element={<MarkersPage />} />
           <Route

@@ -57,6 +57,8 @@ use radar_screen::RADAR_WINDOW;
 pub(crate) const CHAT_WINDOW: &str = "chat";
 /// The Aaron Halo navigator: where to cut a quantum jump to land in a band.
 pub(crate) const HALO_WINDOW: &str = "halo";
+/// My Job Board contracts: what I am engaged on, and the patrol in progress.
+pub(crate) const JOBS_WINDOW: &str = "jobs";
 pub(crate) const NOTIFICATIONS_WINDOW: &str = "notifications";
 /// The large, centred notifications: what is asked of the whole squad.
 pub(crate) const BANNERS_WINDOW: &str = "banners";
@@ -153,6 +155,9 @@ struct OverlayOpacity {
     /// Missing from what a frontend older than the Aaron Halo navigator sends.
     #[serde(default = "default_halo_mode")]
     halo: OverlayMode,
+    /// Missing from what a frontend older than the Job Board sends.
+    #[serde(default = "default_jobs_mode")]
+    jobs: OverlayMode,
 }
 
 fn default_nps_mode() -> OverlayMode {
@@ -168,6 +173,10 @@ fn default_radar_mode() -> OverlayMode {
 }
 
 fn default_halo_mode() -> OverlayMode {
+    OverlayMode::Shaded
+}
+
+fn default_jobs_mode() -> OverlayMode {
     OverlayMode::Shaded
 }
 
@@ -195,6 +204,8 @@ impl Default for OverlayOpacity {
             radar: default_radar_mode(),
             // One distance to watch during the jump: shaded, like the NPS.
             halo: default_halo_mode(),
+            // A short list read over the game: shaded, like the NPS.
+            jobs: default_jobs_mode(),
         }
     }
 }
@@ -211,6 +222,7 @@ impl OverlayOpacity {
             CHAT_WINDOW => Some(self.chat),
             RADAR_WINDOW => Some(self.radar),
             HALO_WINDOW => Some(self.halo),
+            JOBS_WINDOW => Some(self.jobs),
             _ => None,
         }
     }
@@ -227,6 +239,7 @@ impl OverlayOpacity {
             CHAT_WINDOW => &mut self.chat,
             RADAR_WINDOW => &mut self.radar,
             HALO_WINDOW => &mut self.halo,
+            JOBS_WINDOW => &mut self.jobs,
             other => return Err(format!("{other} is not an overlay")),
         };
 
@@ -238,7 +251,7 @@ impl OverlayOpacity {
     fn any_drawn(&self) -> bool {
         [
             self.notes, self.cargo, self.squad, self.plan, self.map, self.nps, self.chat,
-            self.radar, self.halo,
+            self.radar, self.halo, self.jobs,
         ]
         .iter()
         .any(|mode| *mode != OverlayMode::Clear)
@@ -254,6 +267,7 @@ impl OverlayOpacity {
         self.chat = mode;
         self.radar = mode;
         self.halo = mode;
+        self.jobs = mode;
     }
 }
 
@@ -310,6 +324,7 @@ fn is_overlay(label: &str) -> bool {
             | CHAT_WINDOW
             | RADAR_WINDOW
             | HALO_WINDOW
+            | JOBS_WINDOW
     )
 }
 
@@ -347,6 +362,8 @@ pub(crate) enum Action {
     Radar,
     /// The Aaron Halo navigator.
     Halo,
+    /// My Job Board contracts.
+    Jobs,
     /// Held rather than fired: see `talk.rs`.
     Talk,
     Opacity,
@@ -373,6 +390,7 @@ impl Action {
             Action::Chat => "chat",
             Action::Radar => "radar",
             Action::Halo => "halo",
+            Action::Jobs => "jobs",
             Action::Talk => "talk",
             Action::Opacity => "opacity",
             Action::Lock => "lock",
@@ -423,6 +441,7 @@ pub(crate) fn trigger(app: &AppHandle, action: Action, source: &str) {
         Action::Chat => toggle_overlay(app, CHAT_WINDOW),
         Action::Radar => toggle_overlay(app, RADAR_WINDOW),
         Action::Halo => toggle_overlay(app, HALO_WINDOW),
+        Action::Jobs => toggle_overlay(app, JOBS_WINDOW),
         // Never routed here either: both shortcut paths handle its two edges.
         Action::Talk => talk::press(app),
         Action::Opacity => flip_all_overlay_opacity(app),
@@ -487,6 +506,9 @@ struct ShortcutSettings {
     /// Missing from what a frontend older than the Aaron Halo navigator sends.
     #[serde(default = "default_halo_shortcut")]
     halo: String,
+    /// Missing from what a frontend older than the Job Board sends.
+    #[serde(default = "default_jobs_shortcut")]
+    jobs: String,
     /// Missing from what a frontend older than the voice sends.
     #[serde(default = "default_talk_shortcut")]
     talk: String,
@@ -527,6 +549,11 @@ fn default_halo_shortcut() -> String {
     "Ctrl+Shift+KeyA".to_string()
 }
 
+/// T for tâches: K is the NPS's, J the voice's.
+fn default_jobs_shortcut() -> String {
+    "Ctrl+Shift+KeyT".to_string()
+}
+
 fn default_talk_shortcut() -> String {
     "Ctrl+Shift+KeyJ".to_string()
 }
@@ -550,6 +577,7 @@ impl Default for ShortcutSettings {
             chat: default_chat_shortcut(),
             radar: default_radar_shortcut(),
             halo: default_halo_shortcut(),
+            jobs: default_jobs_shortcut(),
             talk: default_talk_shortcut(),
             opacity: "Ctrl+Shift+KeyO".to_string(),
             lock: default_lock_shortcut(),
@@ -608,6 +636,7 @@ fn apply_shortcuts(app: &AppHandle, requested: &ShortcutSettings) -> Vec<Shortcu
         // combination keeps it, and a new default must not take one the
         // player already gave to another action.
         (Action::Halo, &requested.halo),
+        (Action::Jobs, &requested.jobs),
     ];
 
     let mut bound: Vec<(Action, Shortcut)> = Vec::new();
@@ -1189,7 +1218,7 @@ fn show_overlay(app: AppHandle, label: String) -> Result<(), String> {
             announce_plan_visibility(&app)
         }
         OVERLAY_WINDOW | NOTES_WINDOW | CARGO_WINDOW | MAP_WINDOW | NPS_WINDOW | CHAT_WINDOW
-        | RADAR_WINDOW | HALO_WINDOW => show_window(&app, &label),
+        | RADAR_WINDOW | HALO_WINDOW | JOBS_WINDOW => show_window(&app, &label),
         other => Err(format!("{other} is not an overlay")),
     }
 }
@@ -1306,6 +1335,11 @@ fn close_radar_overlay(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 fn close_halo_overlay(app: AppHandle) -> Result<(), String> {
     hide_window(&app, HALO_WINDOW)
+}
+
+#[tauri::command]
+fn close_jobs_overlay(app: AppHandle) -> Result<(), String> {
+    hide_window(&app, JOBS_WINDOW)
 }
 
 #[tauri::command]
@@ -1622,6 +1656,7 @@ fn flip_all_overlay_locks(app: &AppHandle) -> Result<(), String> {
         CHAT_WINDOW,
         RADAR_WINDOW,
         HALO_WINDOW,
+        JOBS_WINDOW,
     ] {
         let visible = window(app, label)?
             .is_visible()
@@ -1791,6 +1826,7 @@ pub fn run() {
             close_nps_overlay,
             close_radar_overlay,
             close_halo_overlay,
+            close_jobs_overlay,
             close_chat_overlay,
             voice_start,
             voice_stop,

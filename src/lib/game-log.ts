@@ -43,3 +43,19 @@ export function syncGameLog(): Promise<void> {
 export function getGameLogStatus(): Promise<GameLogStatus> {
   return invoke("game_log_status");
 }
+
+/** A contract the HUD announced as complete. Carries a {@link MissionCompleted}. */
+export const GAME_LOG_MISSION_EVENT = "game-log://mission";
+
+export type MissionCompleted = {
+  /** The contract's title as the HUD showed it. */
+  title: string;
+  /**
+   * The game's id for this run, when the line carries one. Every member of a
+   * shared mission is expected to log the same one: the Job Board counts it
+   * once.
+   */
+  missionId: string | null;
+  /** The timestamp the log line opens with, as written. */
+  loggedAt: string;
+};

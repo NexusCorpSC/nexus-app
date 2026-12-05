@@ -49,6 +49,7 @@ const KEY_SHORTCUT_NPS = "shortcutNps";
 const KEY_SHORTCUT_CHAT = "shortcutChat";
 const KEY_SHORTCUT_RADAR = "shortcutRadar";
 const KEY_SHORTCUT_HALO = "shortcutHalo";
+const KEY_SHORTCUT_JOBS = "shortcutJobs";
 const KEY_SHORTCUT_TALK = "shortcutTalk";
 const KEY_SHORTCUT_OPACITY = "shortcutOpacity";
 const KEY_SHORTCUT_LOCK = "shortcutLock";
@@ -83,6 +84,9 @@ const KEY_ORDER_NOTIFICATIONS = "orderNotifications";
 const KEY_ORDERS_SINCE = "ordersSince";
 const KEY_REQUEST_NOTIFICATIONS = "requestNotifications";
 const KEY_REQUESTS_SINCE = "requestsSince";
+const KEY_JOB_NOTIFICATIONS = "jobNotifications";
+const KEY_JOB_BOARD_SINCE = "jobBoardSince";
+const KEY_JOB_PATROL = "jobPatrol";
 const KEY_REFINING_NOTIFICATIONS = "refiningNotifications";
 const KEY_REFINING_NOTIFIED = "refiningNotified";
 const KEY_INVITE_NOTIFICATIONS = "inviteNotifications";
@@ -170,6 +174,8 @@ export const DEFAULT_SHORTCUTS = {
   radar: "Ctrl+Shift+KeyR",
   // A for Aaron: H is the chat's.
   halo: "Ctrl+Shift+KeyA",
+  // T for tâches: K is the NPS's, J the voice's.
+  jobs: "Ctrl+Shift+KeyT",
   // Held, not pressed: the microphone is open while it is down.
   talk: "Ctrl+Shift+KeyJ",
   opacity: "Ctrl+Shift+KeyO",
@@ -210,6 +216,8 @@ export async function getShortcuts(): Promise<Shortcuts> {
       (await store.get<string>(KEY_SHORTCUT_RADAR)) ?? DEFAULT_SHORTCUTS.radar,
     halo:
       (await store.get<string>(KEY_SHORTCUT_HALO)) ?? DEFAULT_SHORTCUTS.halo,
+    jobs:
+      (await store.get<string>(KEY_SHORTCUT_JOBS)) ?? DEFAULT_SHORTCUTS.jobs,
     talk:
       (await store.get<string>(KEY_SHORTCUT_TALK)) ?? DEFAULT_SHORTCUTS.talk,
     opacity:
@@ -238,6 +246,7 @@ export async function setShortcuts(shortcuts: Shortcuts): Promise<void> {
   await store.set(KEY_SHORTCUT_CHAT, shortcuts.chat);
   await store.set(KEY_SHORTCUT_RADAR, shortcuts.radar);
   await store.set(KEY_SHORTCUT_HALO, shortcuts.halo);
+  await store.set(KEY_SHORTCUT_JOBS, shortcuts.jobs);
   await store.set(KEY_SHORTCUT_TALK, shortcuts.talk);
   await store.set(KEY_SHORTCUT_OPACITY, shortcuts.opacity);
   await store.set(KEY_SHORTCUT_LOCK, shortcuts.lock);
@@ -284,6 +293,7 @@ export async function getOverlayOpacity(): Promise<OverlayOpacity> {
     chat: storedMode(stored?.chat, "chat"),
     radar: storedMode(stored?.radar, "radar"),
     halo: storedMode(stored?.halo, "halo"),
+    jobs: storedMode(stored?.jobs, "jobs"),
   };
 }
 
@@ -1135,4 +1145,76 @@ export async function getCachedHaloData(): Promise<unknown> {
 export async function setCachedHaloData(data: unknown): Promise<void> {
   const store = await getStore();
   await store.set(KEY_HALO_DATA, data);
+}
+
+/**
+ * Whether the Job Board raises notifications: a new contract in one of my
+ * orgs, a delivery to validate, mine validated or refused. On unless turned
+ * off. The site's own setting decides whether new contracts are recorded.
+ */
+export async function getJobNotifications(): Promise<boolean> {
+  const store = await getStore();
+  const value = await store.get<unknown>(KEY_JOB_NOTIFICATIONS);
+  return typeof value === "boolean" ? value : true;
+}
+
+export async function setJobNotifications(enabled: boolean): Promise<void> {
+  const store = await getStore();
+  await store.set(KEY_JOB_NOTIFICATIONS, enabled);
+}
+
+/** The site's clock at the last read of the Job Board, like the requests'. */
+export async function getJobBoardSince(userId: string): Promise<string | null> {
+  const store = await getStore();
+  const marks = await store.get<unknown>(KEY_JOB_BOARD_SINCE);
+  if (!marks || typeof marks !== "object") return null;
+  const value = (marks as Record<string, unknown>)[
+    await accountInstanceKey(userId)
+  ];
+  return typeof value === "string" ? value : null;
+}
+
+export async function setJobBoardSince(
+  userId: string,
+  since: string,
+): Promise<void> {
+  const store = await getStore();
+  const marks = await store.get<unknown>(KEY_JOB_BOARD_SINCE);
+  await store.set(KEY_JOB_BOARD_SINCE, {
+    ...(marks && typeof marks === "object" ? marks : {}),
+    [await accountInstanceKey(userId)]: since,
+  });
+}
+
+/** A patrol in progress for a Job Board contract, with the NPS fixes taken. */
+export type StoredPatrol = {
+  contractId: string;
+  title: string;
+  slotId: string | null;
+  /** ISO. */
+  start: string;
+  fixes: { x: number; y: number; z: number; at: number }[];
+};
+
+export async function getStoredPatrol(): Promise<StoredPatrol | null> {
+  const store = await getStore();
+  const value = await store.get<unknown>(KEY_JOB_PATROL);
+  if (!value || typeof value !== "object") return null;
+  const patrol = value as Partial<StoredPatrol>;
+  if (typeof patrol.contractId !== "string" || typeof patrol.start !== "string") {
+    return null;
+  }
+  return {
+    contractId: patrol.contractId,
+    title: typeof patrol.title === "string" ? patrol.title : "",
+    slotId: typeof patrol.slotId === "string" ? patrol.slotId : null,
+    start: patrol.start,
+    fixes: Array.isArray(patrol.fixes) ? patrol.fixes : [],
+  };
+}
+
+export async function setStoredPatrol(patrol: StoredPatrol | null): Promise<void> {
+  const store = await getStore();
+  if (patrol) await store.set(KEY_JOB_PATROL, patrol);
+  else await store.delete(KEY_JOB_PATROL);
 }

@@ -16,6 +16,7 @@ import type Home from "./messages/fr/Home.json";
 import type Inventory from "./messages/fr/Inventory.json";
 import type Invitations from "./messages/fr/Invitations.json";
 import type Items from "./messages/fr/Items.json";
+import type JobBoard from "./messages/fr/JobBoard.json";
 import type Layout from "./messages/fr/Layout.json";
 import type Lore from "./messages/fr/Lore.json";
 import type MapOverlay from "./messages/fr/MapOverlay.json";
@@ -78,6 +79,7 @@ export type Messages = {
   Inventory: typeof Inventory;
   Invitations: typeof Invitations;
   Items: typeof Items;
+  JobBoard: typeof JobBoard;
   Layout: typeof Layout;
   Lore: typeof Lore;
   MapOverlay: typeof MapOverlay;
