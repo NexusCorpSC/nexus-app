@@ -89,7 +89,7 @@
     "title": "Patrouille",
     "hint": "Démarrez la patrouille : les relevés du NPS pris pendant ce temps seront joints à la livraison pour aider le validateur.",
     "running": "En cours depuis {since} · {fixes, plural, =0 {aucun relevé NPS} one {# relevé NPS} other {# relevés NPS}}",
-    "other": "Une autre patrouille est en cours ({title}) : la démarrer ici la remplacera.",
+    "other": "Une autre patrouille est en cours ({title}) : arrêtez-la avant d'en démarrer une autre.",
     "start": "Démarrer la patrouille",
     "stop": "Arrêter"
   },

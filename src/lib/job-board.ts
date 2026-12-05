@@ -1,4 +1,5 @@
 import { emit } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ApiError } from "@/lib/api-client";
 import {
   getStoredPatrol,
@@ -44,12 +45,18 @@ export function contractErrorCode(error: unknown): ContractErrorCode | null {
 }
 
 function normalized(text: string): string {
+  // Lettres et chiffres seulement, mots séparés par une espace.
   return text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+}
+
+/** Whether `words` appear in `text` as whole words, in order. */
+function containsWords(text: string, words: string): boolean {
+  return ` ${text} `.includes(` ${words} `);
 }
 
 /**
@@ -68,9 +75,11 @@ export function contractsForMission(
     if (contract.status !== "OPEN" && contract.status !== "TAKEN") return false;
     const names = [contract.mission?.title, contract.title]
       .filter((name): name is string => Boolean(name))
-      .map(normalized);
+      .map(normalized)
+      .filter(Boolean);
+    // Mots entiers : « Ice » ne doit pas répondre à « Office Delivery ».
     return names.some(
-      (name) => name === seen || name.includes(seen) || seen.includes(name),
+      (name) => name === seen || containsWords(name, seen) || containsWords(seen, name),
     );
   });
   return matches.sort(
@@ -85,43 +94,85 @@ export const PATROL_EVENT = "job-board://patrol";
 const FIX_SPACING_MS = 15_000;
 const MAX_FIXES = 500;
 
+/** Asks the main window to start or stop a patrol: it alone writes `jobPatrol`. */
+export const PATROL_REQUEST_EVENT = "job-board://patrol-request";
+
+export type PatrolRequest =
+  | { action: "start"; contractId: string; title: string; slotId: string | null }
+  | { action: "stop" };
+
+/**
+ * Every write to the stored patrol goes through this queue, in the main
+ * window: a fix, a start and a stop never overwrite one another. The other
+ * windows send a {@link PatrolRequest} instead (`use-job-board-watcher.ts`).
+ */
+let patrolQueue: Promise<unknown> = Promise.resolve();
+
+function queued<T>(task: () => Promise<T>): Promise<T> {
+  const next = patrolQueue.then(task, task);
+  patrolQueue = next.catch(() => {});
+  return next;
+}
+
+function isMainWindow(): boolean {
+  return getCurrentWindow().label === "main";
+}
+
+/** Runs a request from another window. Main window only. */
+export function applyPatrolRequest(request: PatrolRequest): Promise<void> {
+  return queued(async () => {
+    const patrol: StoredPatrol | null =
+      request.action === "start"
+        ? {
+            contractId: request.contractId,
+            title: request.title,
+            slotId: request.slotId,
+            start: new Date().toISOString(),
+            fixes: [],
+          }
+        : null;
+    await setStoredPatrol(patrol);
+    await emit(PATROL_EVENT, patrol);
+  });
+}
+
 export async function startPatrol(
   contract: Pick<OrgContract, "id" | "title">,
   slotId: string | null,
-): Promise<StoredPatrol> {
-  const patrol: StoredPatrol = {
+): Promise<void> {
+  const request: PatrolRequest = {
+    action: "start",
     contractId: contract.id,
     title: contract.title,
     slotId,
-    start: new Date().toISOString(),
-    fixes: [],
   };
-  await setStoredPatrol(patrol);
-  await emit(PATROL_EVENT, patrol);
-  return patrol;
+  if (isMainWindow()) await applyPatrolRequest(request);
+  else await emit(PATROL_REQUEST_EVENT, request);
 }
 
 export async function stopPatrol(): Promise<void> {
-  await setStoredPatrol(null);
-  await emit(PATROL_EVENT, null);
+  if (isMainWindow()) await applyPatrolRequest({ action: "stop" });
+  else await emit(PATROL_REQUEST_EVENT, { action: "stop" } satisfies PatrolRequest);
 }
 
-/** Adds an NPS fix to the patrol in progress, if any. */
-export async function recordPatrolFix(fix: {
+/** Adds an NPS fix to the patrol in progress, if any. Main window only. */
+export function recordPatrolFix(fix: {
   x: number;
   y: number;
   z: number;
   at: number;
 }): Promise<void> {
-  const patrol = await getStoredPatrol();
-  if (!patrol) return;
-  const last = patrol.fixes[patrol.fixes.length - 1];
-  if (last && fix.at - last.at < FIX_SPACING_MS) return;
-  if (patrol.fixes.length >= MAX_FIXES) return;
-  const next = {
-    ...patrol,
-    fixes: [...patrol.fixes, { x: fix.x, y: fix.y, z: fix.z, at: fix.at }],
-  };
-  await setStoredPatrol(next);
-  await emit(PATROL_EVENT, next);
+  return queued(async () => {
+    const patrol = await getStoredPatrol();
+    if (!patrol) return;
+    const last = patrol.fixes[patrol.fixes.length - 1];
+    if (last && fix.at - last.at < FIX_SPACING_MS) return;
+    if (patrol.fixes.length >= MAX_FIXES) return;
+    const next = {
+      ...patrol,
+      fixes: [...patrol.fixes, { x: fix.x, y: fix.y, z: fix.z, at: fix.at }],
+    };
+    await setStoredPatrol(next);
+    await emit(PATROL_EVENT, next);
+  });
 }

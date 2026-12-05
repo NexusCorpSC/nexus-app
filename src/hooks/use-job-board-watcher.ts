@@ -4,9 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { translator } from "@/i18n/translate";
 import { getMyJobBoard } from "@/lib/api/job-board";
 import {
+  applyPatrolRequest,
   MY_JOB_BOARD_KEY,
+  PATROL_REQUEST_EVENT,
   recordPatrolFix,
   routeOfContractPath,
+  type PatrolRequest,
 } from "@/lib/job-board";
 import { notify, type NotificationInput } from "@/lib/notifications";
 import { startPolling } from "@/lib/polling";
@@ -136,9 +139,22 @@ export function useJobBoardWatcher(userId: string | null) {
       if (gone) stop();
       else unlisten = stop;
     });
+    // Starts and stops asked by the overlay: written here, in order with the fixes.
+    let unlistenRequests: (() => void) | null = null;
+    void listen<PatrolRequest>(PATROL_REQUEST_EVENT, (event) => {
+      const request = event.payload;
+      if (request?.action !== "start" && request?.action !== "stop") return;
+      void applyPatrolRequest(request).catch((error) =>
+        console.error("cannot change the patrol", error),
+      );
+    }).then((stop) => {
+      if (gone) stop();
+      else unlistenRequests = stop;
+    });
     return () => {
       gone = true;
       unlisten?.();
+      unlistenRequests?.();
     };
   }, []);
 }

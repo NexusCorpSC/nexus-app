@@ -140,7 +140,13 @@ export default function JobsOverlayPage() {
           <button
             type="button"
             className="rounded bg-amber-400/12 px-2.5 py-1.5 text-left text-xs text-amber-300"
-            onClick={() => void openMainRoute("/job-board?tab=review")}
+            onClick={() => {
+              // L'orga où des livraisons attendent, pas forcément la première.
+              const org = summary.data?.orgs.find((one) => one.toReview > 0);
+              void openMainRoute(
+                `/job-board?tab=review${org ? `&org=${encodeURIComponent(org.id)}` : ""}`,
+              );
+            }}
           >
             {t("overlay.toReview", { count: summary.data.toReview })}
           </button>
@@ -187,7 +193,8 @@ export default function JobsOverlayPage() {
                         validated: contractQuantityLabel(part.validated, contract.unit),
                       })}
                 </p>
-                {contract.kind === "patrol" && patrol?.contractId !== contract.id ? (
+                {/* Une seule patrouille à la fois : l'autre s'arrête d'abord. */}
+                {contract.kind === "patrol" && !patrol ? (
                   <button
                     type="button"
                     className="rounded border border-[#F5C46B]/40 px-2 py-1 text-[11.5px] text-[#F5C46B] hover:bg-[#F5C46B]/10"

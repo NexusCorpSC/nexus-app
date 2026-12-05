@@ -89,7 +89,7 @@
     "title": "Patrulla",
     "hint": "Inicia la patrulla: las lecturas del NPS tomadas mientras tanto se adjuntan a la entrega para ayudar al validador.",
     "running": "En curso desde {since} · {fixes, plural, =0 {ninguna lectura NPS} one {# lectura NPS} other {# lecturas NPS}}",
-    "other": "Hay otra patrulla en curso ({title}): iniciar esta la reemplaza.",
+    "other": "Hay otra patrulla en curso ({title}): detenla antes de iniciar otra.",
     "start": "Iniciar la patrulla",
     "stop": "Detener"
   },

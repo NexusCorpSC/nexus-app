@@ -16,12 +16,12 @@
 //! session long, change notifications on such a file are unreliable on
 //! Windows, and one `metadata` call a second costs nothing.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use regex::Regex;
 use serde::Serialize;
@@ -158,6 +158,41 @@ fn parse_mission(line: &str) -> Option<LogEvent> {
         mission_id,
         logged_at: captures.get(1)?.as_str().to_string(),
     }))
+}
+
+/// How long a completed mission without an id is taken for a repeat of the
+/// same HUD notification rather than a new run.
+const MISSION_REPEAT_WINDOW: Duration = Duration::from_secs(120);
+
+/// Which completed missions were already offered: once per id, and without
+/// an id, once per title within [`MISSION_REPEAT_WINDOW`] — each repeat of
+/// the notification carries its own timestamp, so that cannot be the key.
+#[derive(Debug, Default)]
+pub struct MissionDedupe {
+    ids: HashSet<String>,
+    titles: HashMap<String, Instant>,
+}
+
+impl MissionDedupe {
+    /// Whether `mission` is new, recording it if so.
+    pub fn first_sighting(&mut self, mission: &MissionCompleted, now: Instant) -> bool {
+        if let Some(id) = &mission.mission_id {
+            return self.ids.insert(id.clone());
+        }
+        let title = mission.title.to_lowercase();
+        if let Some(seen) = self.titles.get(&title) {
+            if now.duration_since(*seen) < MISSION_REPEAT_WINDOW {
+                return false;
+            }
+        }
+        self.titles.insert(title, now);
+        true
+    }
+
+    pub fn clear(&mut self) {
+        self.ids.clear();
+        self.titles.clear();
+    }
 }
 
 /// What `line` says, if it says anything this module knows about.
@@ -434,6 +469,7 @@ async fn run(app: AppHandle, path: PathBuf, generation: u64, mut cancelled: watc
     // A blueprint is received once; the same line read twice — the game
     // repeats some notifications — should not ask twice.
     let mut seen: HashSet<String> = HashSet::new();
+    let mut missions = MissionDedupe::default();
     let mut last_error: Option<String> = None;
 
     loop {
@@ -443,6 +479,7 @@ async fn run(app: AppHandle, path: PathBuf, generation: u64, mut cancelled: watc
 
                 if poll.restarted {
                     seen.clear();
+                    missions.clear();
                 }
 
                 if lock(&app).is_ok_and(|state| state.generation != generation) {
@@ -467,14 +504,7 @@ async fn run(app: AppHandle, path: PathBuf, generation: u64, mut cancelled: watc
                         }
                         Some(LogEvent::MissionCompleted(mission)) => {
                             // The HUD repeats a notification: one offer per run.
-                            let key = format!(
-                                "mission:{}",
-                                mission.mission_id.clone().unwrap_or_else(|| format!(
-                                    "{}@{}",
-                                    mission.title, mission.logged_at
-                                ))
-                            );
-                            if !seen.insert(key) {
+                            if !missions.first_sighting(&mission, Instant::now()) {
                                 continue;
                             }
                             log(format!("game log: mission complete: {}", mission.title));
@@ -588,6 +618,32 @@ mod tests {
                 logged_at: "2026-12-05T20:15:13.284Z".into(),
             }))
         );
+    }
+
+    #[test]
+    fn offers_a_mission_once() {
+        let start = Instant::now();
+        let mut dedupe = MissionDedupe::default();
+        let with_id = MissionCompleted {
+            title: "Tech Smugglers".into(),
+            mission_id: Some("b0d3".into()),
+            logged_at: "1".into(),
+        };
+        assert!(dedupe.first_sighting(&with_id, start));
+        assert!(!dedupe.first_sighting(&with_id, start + Duration::from_secs(600)));
+
+        let without_id = MissionCompleted {
+            title: "Delivery".into(),
+            mission_id: None,
+            logged_at: "1".into(),
+        };
+        let repeat = MissionCompleted {
+            logged_at: "2".into(),
+            ..without_id.clone()
+        };
+        assert!(dedupe.first_sighting(&without_id, start));
+        assert!(!dedupe.first_sighting(&repeat, start + Duration::from_secs(1)));
+        assert!(dedupe.first_sighting(&repeat, start + Duration::from_secs(300)));
     }
 
     #[test]

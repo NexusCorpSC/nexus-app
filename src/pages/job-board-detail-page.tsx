@@ -317,7 +317,9 @@ function Engagement({
             {t("leave")}
           </Button>
         </>
-      ) : open && contract.kind !== "patrol" ? (
+      ) : open &&
+        contract.kind !== "patrol" &&
+        !(contract.mode === "solo" && contract.participants > 0) ? (
         <>
           {contract.mode === "team" ? (
             <Field label={t("promised")}>
@@ -435,6 +437,7 @@ function PatrolCard({ contract }: { contract: OrgContract }) {
           ) : null}
           <Button
             size="sm"
+            disabled={Boolean(patrol)}
             onClick={() =>
               void startPatrol(contract, firstSlot).then(() => showOverlay("nps"))
             }
@@ -515,6 +518,10 @@ function DeclareForm({
     onSuccess: () => {
       setError(null);
       setNote("");
+      // La déclaration est faite : le formulaire repart de zéro.
+      setLotId("");
+      setQuality("");
+      setQuantity(contract.kind === "collect" ? "" : "1");
       onDone();
     },
     onError: (cause) => setError(errorText(cause, t)),
@@ -650,6 +657,8 @@ function DeliveryLine({
   });
   const mine = delivery.user.id === user?.id;
   const pending = delivery.status === "PENDING";
+  // Un réceptionnaire ne tranche pas ses propres livraisons : un éditeur s'en charge.
+  const reviews = contract.canReview && !(mine && !contract.canManage);
   const pay = payFor(contract, delivery.validatedQuantity ?? 0);
 
   return (
@@ -711,7 +720,7 @@ function DeliveryLine({
         <p className="text-xs whitespace-pre-wrap text-nexus-bright/80">{delivery.note}</p>
       ) : null}
 
-      {contract.canReview && pending ? (
+      {reviews && pending ? (
         refusing ? (
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -757,7 +766,7 @@ function DeliveryLine({
           </div>
         )
       ) : null}
-      {contract.canReview && delivery.status === "VALIDATED" && pay && !delivery.paidAt ? (
+      {reviews && delivery.status === "VALIDATED" && pay && !delivery.paidAt ? (
         <Button
           variant="outline"
           size="sm"
@@ -821,7 +830,8 @@ function Manage({
           >
             {t("edit")}
           </Button>
-          {contract.status === "CLOSED" || contract.status === "FILLED" ? (
+          {/* Un contrat rempli se rouvre en relevant son objectif, sur le site. */}
+          {contract.status === "FILLED" ? null : contract.status === "CLOSED" ? (
             <Button
               variant="outline"
               size="sm"

@@ -89,7 +89,7 @@
     "title": "Patrol",
     "hint": "Start the patrol: the NPS fixes taken meanwhile are attached to the delivery to help the validator.",
     "running": "Running for {since} · {fixes, plural, =0 {no NPS fix} one {# NPS fix} other {# NPS fixes}}",
-    "other": "Another patrol is running ({title}): starting this one replaces it.",
+    "other": "Another patrol is running ({title}): stop it before starting another.",
     "start": "Start the patrol",
     "stop": "Stop"
   },
