@@ -1934,13 +1934,13 @@ export type OrderStatus =
   | "REFUSED"
   | "CANCELLED";
 
-/** An order as the app lists it: placed by the reader, or received by a shop. */
 /** The hand-over rendez-vous the shop sets: a time and the exact spot. */
 export type OrderMeeting = {
   at?: string;
   spot?: string;
 };
 
+/** An order as the app lists it: placed by the reader, or received by a shop. */
 export type AppOrder = {
   id: string;
   /** The short number to quote in game («1042»); older sites omit it. */
