@@ -1979,10 +1979,12 @@ export type OrderEntry = {
   at: string;
   role: OrderRole;
   authorName: string;
-  kind: "message" | "quote" | "status";
+  kind: "message" | "quote" | "status" | "meeting";
   body?: string;
   quote?: number;
   status?: OrderStatus;
+  /** For a `meeting` entry: the rendez-vous as the shop just set it, empty if removed. */
+  meeting?: OrderMeeting;
 };
 
 export type OrderLine = {

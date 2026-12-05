@@ -78,6 +78,11 @@ const STEP_KEYS = ["0", "1", "2", "3", "4"] as const;
 /** Steps that close the order rather than move it on. */
 const SECONDARY: OrderAction[] = ["cancel", "refuse", "decline"];
 const MAX_MESSAGE = 2000;
+/** How often the open order reloads, to show what the other side did. */
+const DETAIL_REFRESH_MS = 30_000;
+
+/** An error from the last command, shown next to the form that sent it. */
+type CommandError = { where: "controls" | "meeting"; text: string };
 
 function dateTime(value: string, withWeekday = false) {
   return new Date(value).toLocaleString(getLocale(), {
@@ -110,28 +115,46 @@ export default function OrderDetailPage() {
     queryKey: orderDetailKey(orderId),
     queryFn: () => getOrderDetail(orderId),
     enabled: Boolean(orderId),
+    // The other side acts too: reload while the page is open.
+    refetchInterval: DETAIL_REFRESH_MS,
   });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CommandError | null>(null);
 
   const command = useMutation({
     mutationFn: (input: OrderCommand) => sendOrderCommand(orderId, input),
     onSuccess: (order) => {
       setError(null);
       queryClient.setQueryData(orderDetailKey(orderId), order);
-      void queryClient.invalidateQueries({ queryKey: ORDERS_KEY });
+      // The list only: the detail was just replaced by the answer.
+      void queryClient.invalidateQueries({
+        queryKey: ORDERS_KEY,
+        predicate: (query) => query.queryKey[1] !== "detail",
+      });
     },
-    onError: (cause) => {
+    onError: (cause, input) => {
       const code = orderErrorCode(cause);
-      setError(
-        isErrorCode(code)
+      setError({
+        where: input.type === "meeting" ? "meeting" : "controls",
+        text: isErrorCode(code)
           ? t(`detail.errors.${code}`)
           : t("detail.errors.generic"),
-      );
+      });
+      // A refusal usually means the order moved on: show where it stands.
+      void queryClient.invalidateQueries({
+        queryKey: orderDetailKey(orderId),
+      });
     },
   });
+  /** Sends a command; true once the site took it, so forms clear only then. */
+  const run = (input: OrderCommand) =>
+    command.mutateAsync(input).then(
+      () => true,
+      () => false,
+    );
 
   if (detail.isPending) return <LoadingState />;
-  if (detail.isError) {
+  // A failed background reload keeps the page and what is being typed.
+  if (detail.isError && !detail.data) {
     return (
       <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
     );
@@ -149,15 +172,16 @@ export default function OrderDetailPage() {
           <Controls
             order={order}
             pending={command.isPending}
-            error={error}
-            onCommand={(input) => command.mutate(input)}
+            error={error?.where === "controls" ? error.text : null}
+            onCommand={run}
           />
         </div>
         <div className="order-1 space-y-3 lg:order-2">
           <Meeting
             order={order}
             pending={command.isPending}
-            onCommand={(input) => command.mutate(input)}
+            error={error?.where === "meeting" ? error.text : null}
+            onCommand={run}
           />
           <Contents order={order} />
           <p className="text-xs text-nexus-muted">{t("detail.paymentNote")}</p>
@@ -268,6 +292,25 @@ function Thread({ order }: { order: AppOrderDetail }) {
     <ol className="space-y-2.5" aria-label={t("detail.thread")}>
       {order.timeline.map((entry) => {
         const name = entry.authorName || t(`detail.roles.${entry.role}`);
+        if (entry.kind === "meeting") {
+          const meeting = entry.meeting;
+          return (
+            <li key={entry.id} className="text-center text-xs text-nexus-muted">
+              {meeting?.at || meeting?.spot
+                ? t("detail.events.meetingSet", { name })
+                : t("detail.events.meetingCleared", { name })}
+              {meeting?.at ? (
+                <>
+                  {" : "}
+                  <span className="text-nexus-white">
+                    {dateTime(meeting.at, true)}
+                  </span>
+                </>
+              ) : null}
+              {meeting?.spot ? ` · ${meeting.spot}` : null}
+            </li>
+          );
+        }
         if (entry.kind === "status") {
           return (
             <li key={entry.id} className="text-center text-xs text-nexus-muted">
@@ -321,7 +364,7 @@ function Controls({
   order: AppOrderDetail;
   pending: boolean;
   error: string | null;
-  onCommand: (command: OrderCommand) => void;
+  onCommand: (command: OrderCommand) => Promise<boolean>;
 }) {
   const t = useTranslations("Orders");
   const [message, setMessage] = useState("");
@@ -347,14 +390,16 @@ function Controls({
       return;
     }
     setConfirming(null);
-    onCommand({
+    void onCommand({
       type: "action",
       action,
       ...(message.trim() && { message: message.trim() }),
       ...(action === "quote" && { quote: quoteValue }),
+    }).then((done) => {
+      if (!done) return;
+      setMessage("");
+      setQuote("");
     });
-    setMessage("");
-    setQuote("");
   };
 
   return (
@@ -364,6 +409,7 @@ function Controls({
         value={message}
         maxLength={MAX_MESSAGE}
         placeholder={t(`detail.write.${order.role}`)}
+        aria-label={t(`detail.write.${order.role}`)}
         onChange={(event) => setMessage(event.target.value)}
         disabled={pending}
         className="w-full rounded-nexus-sm border border-nexus-accent/15 bg-nexus-card px-3 py-2 text-[13.5px] text-nexus-white placeholder:text-nexus-dim/80 focus:border-nexus-accent/50 focus:outline-none"
@@ -388,15 +434,22 @@ function Controls({
           </Button>
         </div>
       ) : null}
-      {error ? <p className="text-[13px] text-red-300">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[13px] text-red-300">
+          {error}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant={primary.length > 0 ? "outline" : "primary"}
           disabled={pending || !message.trim()}
           onClick={() => {
-            onCommand({ type: "message", body: message.trim() });
-            setMessage("");
+            void onCommand({ type: "message", body: message.trim() }).then(
+              (done) => {
+                if (done) setMessage("");
+              },
+            );
           }}
         >
           {t("detail.send")}
@@ -467,14 +520,17 @@ function CopyHandle({ handle }: { handle: string }) {
 function Meeting({
   order,
   pending,
+  error,
   onCommand,
 }: {
   order: AppOrderDetail;
   pending: boolean;
-  onCommand: (command: OrderCommand) => void;
+  error: string | null;
+  onCommand: (command: OrderCommand) => Promise<boolean>;
 }) {
   const t = useTranslations("Orders");
   const [editing, setEditing] = useState(false);
+  const [invalid, setInvalid] = useState(false);
   const [when, setWhen] = useState("");
   const [where, setWhere] = useState("");
   const open = OPEN_STATUSES.includes(order.status);
@@ -533,6 +589,9 @@ function Meeting({
               {order.counterpartHandles.map((handle) => (
                 <CopyHandle key={handle} handle={handle} />
               ))}
+              <p className="text-[11px] text-nexus-muted">
+                {t("detail.meeting.unverified")}
+              </p>
             </>
           ) : (
             <p className="text-xs text-nexus-muted">
@@ -552,12 +611,22 @@ function Meeting({
             className="space-y-2"
             onSubmit={(event) => {
               event.preventDefault();
-              onCommand({
+              const time = when ? new Date(when).getTime() : undefined;
+              // A WebView may show datetime-local as plain text.
+              if (time !== undefined && Number.isNaN(time)) {
+                setInvalid(true);
+                return;
+              }
+              setInvalid(false);
+              void onCommand({
                 type: "meeting",
-                ...(when && { at: new Date(when).toISOString() }),
+                ...(time !== undefined && {
+                  at: new Date(time).toISOString(),
+                }),
                 spot: where,
+              }).then((done) => {
+                if (done) setEditing(false);
               });
-              setEditing(false);
             }}
           >
             <Field label={t("detail.meeting.when")}>
@@ -575,6 +644,11 @@ function Meeting({
                 onChange={(event) => setWhere(event.target.value)}
               />
             </Field>
+            {invalid || error ? (
+              <p role="alert" className="text-xs text-red-300">
+                {invalid ? t("detail.errors.INVALID_DATE") : error}
+              </p>
+            ) : null}
             <div className="flex gap-2">
               <Button type="submit" size="sm" disabled={pending}>
                 {t("detail.meeting.save")}
@@ -583,7 +657,10 @@ function Meeting({
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => setEditing(false)}
+                onClick={() => {
+                  setInvalid(false);
+                  setEditing(false);
+                }}
               >
                 {t("detail.meeting.cancel")}
               </Button>

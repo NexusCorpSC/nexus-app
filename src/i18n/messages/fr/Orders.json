@@ -81,7 +81,7 @@
       "NOT_ENOUGH_STOCK": "Le stock ne suffit plus pour confirmer.",
       "INVALID_QUOTE": "Montant de devis invalide.",
       "MESSAGE_REQUIRED": "Écrivez un message.",
-      "INVALID_DATE": "Date invalide.",
+      "INVALID_DATE": "Date invalide : choisissez une heure entre hier et les 90 prochains jours.",
       "CLOSED": "La commande est close.",
       "generic": "L'action n'a pas abouti. Réessayez."
     },
@@ -105,7 +105,8 @@
       "spot": "Précision du lieu",
       "spotPlaceholder": "Hangar 03, quai B…",
       "save": "Enregistrer",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "unverified": "Pseudo déclaré par le joueur, non vérifié : confirmez-le en jeu."
     },
     "next": {
       "buyer": {
@@ -144,7 +145,9 @@
       "READY": "{name} indique que la commande est prête",
       "DELIVERED": "{name} a remis la commande",
       "REFUSED": "{name} a refusé la commande",
-      "CANCELLED": "{name} a annulé la commande"
+      "CANCELLED": "{name} a annulé la commande",
+      "meetingSet": "{name} a fixé le rendez-vous",
+      "meetingCleared": "{name} a retiré le rendez-vous"
     },
     "actions": {
       "confirm": "Confirmer",
