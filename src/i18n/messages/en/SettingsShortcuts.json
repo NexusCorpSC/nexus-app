@@ -51,6 +51,10 @@
       "label": "Quantum navigation",
       "hint": "Tells at which remaining distance to cut a quantum jump to drop into a band of the Aaron Halo or get close to a point with no beacon."
     },
+    "jobs": {
+      "label": "My contracts",
+      "hint": "The Job Board contracts you are engaged on, the patrol in progress and what is left to deliver."
+    },
     "chat": {
       "label": "Nexus Chat",
       "hint": "The Nexus Tools assistant, over the game."

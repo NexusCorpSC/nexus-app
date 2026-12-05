@@ -6,12 +6,14 @@ import {
   getInviteNotifications,
   getOrderNotifications,
   getRequestNotifications,
+  getJobNotifications,
   getRefiningNotifications,
   setContribNotifications,
   setNotificationCorner,
   setInviteNotifications,
   setOrderNotifications,
   setRequestNotifications,
+  setJobNotifications,
   setRefiningNotifications,
 } from "@/lib/settings";
 import {
@@ -48,6 +50,7 @@ export function NotificationsSection() {
   const [contrib, setContrib] = useState(true);
   const [orders, setOrders] = useState(true);
   const [requests, setRequests] = useState(true);
+  const [jobs, setJobs] = useState(true);
   const [invites, setInvites] = useState(true);
   const [refining, setRefining] = useState(true);
 
@@ -56,6 +59,7 @@ export function NotificationsSection() {
     void getContribNotifications().then(setContrib);
     void getOrderNotifications().then(setOrders);
     void getRequestNotifications().then(setRequests);
+    void getJobNotifications().then(setJobs);
     void getInviteNotifications().then(setInvites);
     void getRefiningNotifications().then(setRefining);
   }, []);
@@ -94,6 +98,16 @@ export function NotificationsSection() {
     setRequests(next);
     void setRequestNotifications(next).catch((cause) => {
       setRequests(!next);
+      setNotificationError(
+        cause instanceof Error ? cause.message : t("contribError"),
+      );
+    });
+  }
+
+  function handleJobsChange(next: boolean) {
+    setJobs(next);
+    void setJobNotifications(next).catch((cause) => {
+      setJobs(!next);
       setNotificationError(
         cause instanceof Error ? cause.message : t("contribError"),
       );
@@ -234,6 +248,21 @@ export function NotificationsSection() {
               {t("requests")}
               <small className="mt-0.5 block text-xs text-nexus-dim">
                 {t("requestsHint")}
+              </small>
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-2 text-[13.5px] text-nexus-bright">
+            <input
+              type="checkbox"
+              checked={jobs}
+              onChange={(event) => handleJobsChange(event.target.checked)}
+              className="mt-0.5 accent-nexus-accent"
+            />
+            <span>
+              {t("jobs")}
+              <small className="mt-0.5 block text-xs text-nexus-dim">
+                {t("jobsHint")}
               </small>
             </span>
           </label>

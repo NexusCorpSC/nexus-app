@@ -54,6 +54,7 @@ const WINDOW_ROWS: ShortcutAction[] = [
   "nps",
   "radar",
   "halo",
+  "jobs",
   "chat",
 ];
 

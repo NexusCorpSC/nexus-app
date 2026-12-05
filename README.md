@@ -151,6 +151,17 @@ lui parler au micro. **Échap** rend le clavier au jeu.
 - **Menu radial** (maintenir `Alt+V`) : les actions rapides, choisies à la
   souris.
 
+### Job Board de l'orga
+
+Les contrats publiés par votre organisation (collecte, mission, patrouille,
+tâche) se prennent depuis l'app. La superposition **Mes contrats**
+(`Ctrl+Maj+T`) montre ce qu'il vous reste à livrer et ce que vous avez à
+valider. Quand le jeu annonce un contrat terminé qui correspond à une mission
+du Job Board, l'app propose de le déclarer, avec l'identifiant de la mission :
+une mission partagée en jeu ne compte qu'une fois. Une patrouille démarrée
+depuis l'app joint les relevés du NPS à la livraison. Le réceptionnaire
+confirme toujours la livraison à la main.
+
 ### Bloc-notes et cargo
 
 - **Bloc-notes** (`Ctrl+Maj+N`) : vos notes, synchronisées avec le site quand
@@ -176,6 +187,7 @@ votre espace :
 - ordres de raffinage, avec notification de fin et collecte vers l'inventaire ;
 - marqueurs de position, lieux privés, amis et organisations, évènements ;
 - commandes de la marketplace et tableau des demandes ;
+- Job Board de vos organisations (contrats, livraisons à valider) ;
 - le lore du 'Verse (Galactapedia et starmap de RSI, en anglais).
 
 | Raffinage | Lore |
@@ -192,6 +204,7 @@ votre espace :
 | `Ctrl+Maj+X` | marquer ma position |
 | `Ctrl+Maj+R` | scanner de signature radar |
 | `Ctrl+Maj+A` | navigation quantique (Aaron Halo, point sans balise) |
+| `Ctrl+Maj+T` | mes contrats du Job Board |
 | `Ctrl+Maj+H` | Nexus Chat |
 | `Ctrl+Maj+J` (maintenu) | parler à Nexus Chat |
 | `Ctrl+Maj+E` | escouade |

@@ -1,0 +1,180 @@
+{
+  "title": "Job Board",
+  "subtitle": "Los contratos de tu organización: recolecciones, misiones, patrullas y tareas por tomar.",
+  "merit": "Clasificación",
+  "publish": "Publicar en el sitio",
+  "noOrg": "Ninguna organización",
+  "noOrgHint": "El Job Board está reservado a los miembros de una organización.",
+  "org": "Org",
+  "tabsLabel": "Vista",
+  "tabs": {
+    "board": "Tablero",
+    "mine": "Mis compromisos",
+    "review": "Por validar",
+    "done": "Terminados"
+  },
+  "search": "Buscar un contrato",
+  "kinds": {
+    "all": "Todos",
+    "collect": "Recolección",
+    "mission": "Misión",
+    "patrol": "Patrulla",
+    "task": "Tarea"
+  },
+  "modes": {
+    "solo": "Individual",
+    "team": "Colectivo"
+  },
+  "empty": {
+    "board": "Todavía no hay contratos abiertos.",
+    "mine": "No participas en ningún contrato.",
+    "review": "Ninguna entrega por validar.",
+    "done": "Ningún contrato terminado."
+  },
+  "status": {
+    "OPEN": "Abierto",
+    "TAKEN": "Tomado",
+    "FILLED": "Completado",
+    "EXPIRED": "Caducado",
+    "CLOSED": "Cerrado"
+  },
+  "deliveryStatus": {
+    "PENDING": "Por validar",
+    "VALIDATED": "Validada",
+    "REFUSED": "Rechazada",
+    "WITHDRAWN": "Retirada"
+  },
+  "object": {
+    "collect": "{quantity} de {name}",
+    "mission": "{count, plural, one {# vez} other {# veces}} «{mission}»",
+    "patrol": "{count, plural, one {# turno} other {# turnos}} · {place}",
+    "task": "{count, plural, one {# vez} other {# veces}}"
+  },
+  "reward": {
+    "perUnit": "{amount} aUEC / {unit}",
+    "unitShort": "unidad",
+    "pool": "Bote {amount} aUEC"
+  },
+  "progress": "{done} / {target} validados",
+  "minQuality": "C ≥ {quality}",
+  "meritEach": "{merit} mérito / unidad",
+  "due": "antes del {date}",
+  "deliveredBy": "{name} · {quantity}",
+  "nearShort": "Misión cercana",
+  "myPart": "Mi parte: {promised} prometidos, {validated} validados",
+  "myPending": "{quantity} pendientes de validación",
+  "supply": "Tu inventario tiene {quantity}",
+  "open": "Abrir",
+  "engage": "Comprometerme",
+  "back": "Job Board",
+  "receiver": "Receptor: {name}",
+  "recurrence": "Se renueva cada {days} d (próximo el {date})",
+  "commitments": "Compromisos",
+  "noCommitment": "Nadie participa todavía.",
+  "partLine": "{promised} prometidos · {validated} validados",
+  "deliveries": "Entregas",
+  "noDelivery": "Ninguna entrega declarada.",
+  "engageFirst": "Misión «{mission}» terminada en el juego: comprométete con el contrato para declararla.",
+  "myEngagement": "Mi compromiso",
+  "leave": "Retirarme",
+  "promised": "Pienso entregar",
+  "promiseHint": "Una promesa no bloquea nada: solo las entregas validadas completan el contrato.",
+  "takeSlot": "Toma un turno para comprometerte.",
+  "notOpen": "Este contrato ya no está abierto.",
+  "slots": "Turnos",
+  "slotFree": "Libre",
+  "giveSlot": "Devolver",
+  "takeSlotButton": "Tomar",
+  "patrol": {
+    "title": "Patrulla",
+    "hint": "Inicia la patrulla: las lecturas del NPS tomadas mientras tanto se adjuntan a la entrega para ayudar al validador.",
+    "running": "En curso desde {since} · {fixes, plural, =0 {ninguna lectura NPS} one {# lectura NPS} other {# lecturas NPS}}",
+    "other": "Hay otra patrulla en curso ({title}): detenla antes de iniciar otra.",
+    "start": "Iniciar la patrulla",
+    "stop": "Detener"
+  },
+  "declare": {
+    "title": "Declarar una entrega",
+    "fromLog": "Leído en el registro del juego: «{mission}» terminada. Una misión compartida cuenta una sola vez.",
+    "fromPatrol": "{fixes, plural, =0 {Ninguna lectura NPS} one {# lectura NPS adjunta} other {# lecturas NPS adjuntas}} a la entrega.",
+    "lot": "Lote de mi inventario",
+    "noLot": "Ningún lote",
+    "quantity": "Cantidad",
+    "quality": "Calidad",
+    "slot": "Turno",
+    "how": "Entrega",
+    "note": "Nota",
+    "hint": "El receptor confirma la entrega a mano.",
+    "submit": "Declarar"
+  },
+  "how": {
+    "deposit": "Depósito",
+    "hand": "En mano",
+    "parcel": "Paquete",
+    "other": "Otro"
+  },
+  "lot": "Lote {name}",
+  "proof": {
+    "gameLog": "Registro del juego: {mission}",
+    "patrol": "{fixes, plural, one {# lectura NPS} other {# lecturas NPS}}",
+    "patrolNear": "{fixes, plural, one {# lectura NPS} other {# lecturas NPS}}, {near} a menos de 5 km (la más cercana a {km} km)",
+    "near": "Misma misión declarada por {name} poco antes o después"
+  },
+  "validatedLine": "{quantity} validados · {merit} mérito",
+  "paid": "pagada",
+  "refuseReason": "Motivo del rechazo",
+  "refuse": "Rechazar",
+  "cancel": "Cancelar",
+  "validateQuantity": "Cantidad a validar",
+  "validate": "Validar",
+  "markPaid": "Marcar pagada",
+  "withdraw": "Retirar",
+  "openOnSite": "Abrir en el sitio",
+  "edit": "Editar en el sitio",
+  "reopen": "Reabrir",
+  "close": "Cerrar el contrato",
+  "errors": {
+    "invalid": "Valor rechazado.",
+    "notFound": "Contrato no encontrado.",
+    "notMember": "Reservado a los miembros de la organización.",
+    "notEditor": "Reservado a los editores de la organización.",
+    "notReviewer": "Solo el receptor y los editores validan.",
+    "closed": "Este contrato ya no está abierto.",
+    "taken": "Otro miembro ya tomó este contrato.",
+    "full": "El contrato ya tiene todos sus participantes.",
+    "slotTaken": "Este turno ya está tomado o declarado.",
+    "cap": "Por encima del máximo por jugador.",
+    "notYours": "Esta entrega no es tuya.",
+    "alreadyReviewed": "Esta entrega ya fue tratada.",
+    "missionCounted": "Esta misión compartida ya cuenta para este contrato.",
+    "tooMany": "Demasiadas entregas hoy.",
+    "unknown": "La operación falló."
+  },
+  "notify": {
+    "contract": "Nuevo contrato de {name}",
+    "delivery": "{name} entregó, por validar",
+    "validated": "Entrega validada por {name}",
+    "merit": "+{merit} mérito",
+    "refused": "Entrega rechazada por {name}",
+    "released": "Tu promesa fue liberada",
+    "filled": "Contrato completado",
+    "paid": "Entrega pagada por {name}",
+    "backlogTitle": "Job Board",
+    "backlog": "{count, plural, one {# novedad más} other {# novedades más}} en el Job Board"
+  },
+  "gameLog": {
+    "title": "Misión terminada",
+    "body": "«{mission}» puede contar para el contrato «{contract}». Abre para declararla."
+  },
+  "overlay": {
+    "title": "Mis contratos",
+    "close": "Cerrar",
+    "patrol": "Patrulla: {title}",
+    "declare": "Declarar",
+    "toReview": "{count, plural, one {# entrega por validar} other {# entregas por validar}}",
+    "loading": "Cargando…",
+    "error": "No se puede acceder al Job Board.",
+    "empty": "Ningún contrato en curso. Abre el Job Board para tomar uno.",
+    "left": "Queda por entregar: {quantity}"
+  }
+}

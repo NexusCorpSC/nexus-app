@@ -213,7 +213,14 @@
       "get_leaderboard": "Reading the contributor leaderboard",
       "game_status": "Reading the game telemetry",
       "game_list_actions": "Listing the game actions",
-      "game_trigger_action": "Game action"
+      "game_trigger_action": "Game action",
+      "search_org_contracts": "Reading the Job Board",
+      "get_org_contract": "Reading the contract",
+      "create_org_contract": "Posting the contract",
+      "take_contract": "Committing to the contract",
+      "declare_contract_delivery": "Declaring the delivery",
+      "review_contract_delivery": "Reviewing the delivery",
+      "close_org_contract": "Closing the contract"
     }
   },
   "errors": {

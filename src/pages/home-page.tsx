@@ -11,6 +11,7 @@ import {
   Map as MapIcon,
   NotebookPen,
   Orbit,
+  BriefcaseBusiness,
   Route as RouteIcon,
   Search,
   Users,
@@ -50,7 +51,8 @@ const LAUNCHERS: {
     | "cargo"
     | "chat"
     | "radar"
-    | "halo";
+    | "halo"
+    | "jobs";
   icon: LucideIcon;
   shortcut: keyof Shortcuts;
 }[] = [
@@ -60,6 +62,7 @@ const LAUNCHERS: {
   { label: "nps", title: "nps", icon: Compass, shortcut: "nps" },
   { label: "radar", title: "radar", icon: Radar, shortcut: "radar" },
   { label: "halo", title: "halo", icon: Orbit, shortcut: "halo" },
+  { label: "jobs", title: "jobs", icon: BriefcaseBusiness, shortcut: "jobs" },
   { label: "plan", title: "plan", icon: RouteIcon, shortcut: "plan" },
   { label: "notes", title: "notes", icon: NotebookPen, shortcut: "notes" },
   { label: "cargo", title: "cargo", icon: Container, shortcut: "cargo" },

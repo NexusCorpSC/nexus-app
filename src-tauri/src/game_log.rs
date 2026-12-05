@@ -16,12 +16,12 @@
 //! session long, change notifications on such a file are unreliable on
 //! Windows, and one `metadata` call a second costs nothing.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use regex::Regex;
 use serde::Serialize;
@@ -33,6 +33,10 @@ use crate::diagnostics::log;
 
 /// Carries a [`BlueprintReceived`] to the main window.
 const BLUEPRINT_EVENT: &str = "game-log://blueprint";
+
+/// Carries a [`MissionCompleted`] to the main window (`use-game-log.ts`), which
+/// offers it to a Job Board contract.
+const MISSION_EVENT: &str = "game-log://mission";
 
 /// The window that acts on what the log says: it holds the session.
 const MAIN_WINDOW: &str = "main";
@@ -69,6 +73,21 @@ pub enum LogEvent {
     TelemetryService {
         port: u16,
     },
+    MissionCompleted(MissionCompleted),
+}
+
+/// A « Contract Complete » notification, as the HUD showed it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MissionCompleted {
+    /// The contract's title as the HUD showed it, in the game's language.
+    pub title: String,
+    /// The game's id for this run of the mission, when the line carries one.
+    /// Every member of a shared mission is expected to log the same one,
+    /// which is what lets the Job Board count it once.
+    pub mission_id: Option<String>,
+    /// The timestamp the line opens with, as written.
+    pub logged_at: String,
 }
 
 /// A « Received Blueprint » notification, as the HUD showed it.
@@ -101,8 +120,88 @@ fn telemetry_pattern() -> &'static Regex {
     })
 }
 
+/// `<…> … Added notification "Contract Complete: <title>: " … MissionId: [<uuid>] …`
+fn mission_pattern() -> &'static Regex {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        Regex::new(r#"<([^>]+)>.*Added notification "(?:Contract|Mission) Complete:\s*([^"]*)""#)
+            .expect("the mission pattern compiles")
+    })
+}
+
+fn mission_id_pattern() -> &'static Regex {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        Regex::new(r"MissionId:\s*\[([0-9A-Fa-f-]{8,})\]").expect("the mission id pattern compiles")
+    })
+}
+
+fn parse_mission(line: &str) -> Option<LogEvent> {
+    let captures = mission_pattern().captures(line)?;
+    let title = captures
+        .get(2)?
+        .as_str()
+        .trim()
+        .trim_end_matches(':')
+        .trim();
+    if title.is_empty() {
+        return None;
+    }
+    let mission_id = mission_id_pattern()
+        .captures(line)
+        .and_then(|found| found.get(1))
+        .map(|found| found.as_str().to_lowercase())
+        // An all-zero id is the game's « none ».
+        .filter(|id| id.chars().any(|c| c != '0' && c != '-'));
+    Some(LogEvent::MissionCompleted(MissionCompleted {
+        title: title.to_string(),
+        mission_id,
+        logged_at: captures.get(1)?.as_str().to_string(),
+    }))
+}
+
+/// How long a completed mission without an id is taken for a repeat of the
+/// same HUD notification rather than a new run.
+const MISSION_REPEAT_WINDOW: Duration = Duration::from_secs(120);
+
+/// Which completed missions were already offered: once per id, and without
+/// an id, once per title within [`MISSION_REPEAT_WINDOW`] — each repeat of
+/// the notification carries its own timestamp, so that cannot be the key.
+#[derive(Debug, Default)]
+pub struct MissionDedupe {
+    ids: HashSet<String>,
+    titles: HashMap<String, Instant>,
+}
+
+impl MissionDedupe {
+    /// Whether `mission` is new, recording it if so.
+    pub fn first_sighting(&mut self, mission: &MissionCompleted, now: Instant) -> bool {
+        if let Some(id) = &mission.mission_id {
+            return self.ids.insert(id.clone());
+        }
+        let title = mission.title.to_lowercase();
+        if let Some(seen) = self.titles.get(&title) {
+            if now.duration_since(*seen) < MISSION_REPEAT_WINDOW {
+                return false;
+            }
+        }
+        self.titles.insert(title, now);
+        true
+    }
+
+    pub fn clear(&mut self) {
+        self.ids.clear();
+        self.titles.clear();
+    }
+}
+
 /// What `line` says, if it says anything this module knows about.
 pub fn parse_line(line: &str) -> Option<LogEvent> {
+    if line.contains("Added notification") {
+        if let Some(event) = parse_mission(line) {
+            return Some(event);
+        }
+    }
     if let Some(captures) = telemetry_pattern().captures(line) {
         let port = captures.get(1)?.as_str().parse::<u16>().ok()?;
         return (port != 0).then_some(LogEvent::TelemetryService { port });
@@ -370,6 +469,7 @@ async fn run(app: AppHandle, path: PathBuf, generation: u64, mut cancelled: watc
     // A blueprint is received once; the same line read twice — the game
     // repeats some notifications — should not ask twice.
     let mut seen: HashSet<String> = HashSet::new();
+    let mut missions = MissionDedupe::default();
     let mut last_error: Option<String> = None;
 
     loop {
@@ -379,6 +479,7 @@ async fn run(app: AppHandle, path: PathBuf, generation: u64, mut cancelled: watc
 
                 if poll.restarted {
                     seen.clear();
+                    missions.clear();
                 }
 
                 if lock(&app).is_ok_and(|state| state.generation != generation) {
@@ -400,6 +501,16 @@ async fn run(app: AppHandle, path: PathBuf, generation: u64, mut cancelled: watc
                         }
                         Some(LogEvent::TelemetryService { port }) => {
                             crate::telemetry::set_port(&app, port);
+                        }
+                        Some(LogEvent::MissionCompleted(mission)) => {
+                            // The HUD repeats a notification: one offer per run.
+                            if !missions.first_sighting(&mission, Instant::now()) {
+                                continue;
+                            }
+                            log(format!("game log: mission complete: {}", mission.title));
+                            if let Err(error) = app.emit_to(MAIN_WINDOW, MISSION_EVENT, &mission) {
+                                log(format!("game log: cannot emit mission: {error}"));
+                            }
                         }
                         None => {}
                     }
@@ -481,6 +592,64 @@ mod tests {
         assert_eq!(parse_line("GameTelemetryService: 0.0.0.0:2942"), None);
         assert_eq!(parse_line("GameTelemetryService: 127.0.0.1:0"), None);
         assert_eq!(parse_line("GameTelemetryService: 127.0.0.1:99999"), None);
+    }
+
+    #[test]
+    fn parses_a_completed_contract() {
+        let line = r#"<2026-12-05T20:15:13.284Z> [Notice] <SHUDEvent_OnNotification> Added notification "Contract Complete: Tech Smugglers: " [3] to queue. New queue size: 3, MissionId: [B0D3C1A2-1111-2222-3333-444455556666], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]"#;
+        assert_eq!(
+            parse_line(line),
+            Some(LogEvent::MissionCompleted(MissionCompleted {
+                title: "Tech Smugglers".into(),
+                mission_id: Some("b0d3c1a2-1111-2222-3333-444455556666".into()),
+                logged_at: "2026-12-05T20:15:13.284Z".into(),
+            }))
+        );
+    }
+
+    #[test]
+    fn keeps_a_contract_without_its_id() {
+        let line = r#"<2026-12-05T20:15:13.284Z> Added notification "Contract Complete: Delivery: Port Tressler: " [3] to queue. MissionId: [00000000-0000-0000-0000-000000000000]"#;
+        assert_eq!(
+            parse_line(line),
+            Some(LogEvent::MissionCompleted(MissionCompleted {
+                title: "Delivery: Port Tressler".into(),
+                mission_id: None,
+                logged_at: "2026-12-05T20:15:13.284Z".into(),
+            }))
+        );
+    }
+
+    #[test]
+    fn offers_a_mission_once() {
+        let start = Instant::now();
+        let mut dedupe = MissionDedupe::default();
+        let with_id = MissionCompleted {
+            title: "Tech Smugglers".into(),
+            mission_id: Some("b0d3".into()),
+            logged_at: "1".into(),
+        };
+        assert!(dedupe.first_sighting(&with_id, start));
+        assert!(!dedupe.first_sighting(&with_id, start + Duration::from_secs(600)));
+
+        let without_id = MissionCompleted {
+            title: "Delivery".into(),
+            mission_id: None,
+            logged_at: "1".into(),
+        };
+        let repeat = MissionCompleted {
+            logged_at: "2".into(),
+            ..without_id.clone()
+        };
+        assert!(dedupe.first_sighting(&without_id, start));
+        assert!(!dedupe.first_sighting(&repeat, start + Duration::from_secs(1)));
+        assert!(dedupe.first_sighting(&repeat, start + Duration::from_secs(300)));
+    }
+
+    #[test]
+    fn ignores_an_accepted_contract() {
+        let line = r#"<2026-12-05T20:15:13.284Z> Added notification "Contract Accepted: Tech Smugglers: " [3] to queue. MissionId: [b0d3c1a2-1111-2222-3333-444455556666]"#;
+        assert_eq!(parse_line(line), None);
     }
 
     #[test]

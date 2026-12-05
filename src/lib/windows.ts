@@ -14,7 +14,8 @@ export type OverlayLabel =
   | "cargo"
   | "chat"
   | "radar"
-  | "halo";
+  | "halo"
+  | "jobs";
 
 /** Shows an overlay — never hides it, unlike its shortcut. */
 export function showOverlay(label: OverlayLabel): Promise<void> {

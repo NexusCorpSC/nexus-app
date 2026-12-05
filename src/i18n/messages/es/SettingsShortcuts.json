@@ -51,6 +51,10 @@
       "label": "Navegación cuántica",
       "hint": "Indica a qué distancia restante cortar un salto cuántico para caer en una banda del Aaron Halo o acercarse a un punto sin baliza."
     },
+    "jobs": {
+      "label": "Mis contratos",
+      "hint": "Los contratos del Job Board en los que participas, la patrulla en curso y lo que queda por entregar."
+    },
     "chat": {
       "label": "Nexus Chat",
       "hint": "El asistente de Nexus Tools, sobre el juego."

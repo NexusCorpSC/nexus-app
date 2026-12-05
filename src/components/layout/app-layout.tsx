@@ -34,6 +34,7 @@ import { useContribWatcher } from "@/hooks/use-contrib-watcher";
 import { useInvitationsWatcher } from "@/hooks/use-invitations-watcher";
 import { useOrdersWatcher } from "@/hooks/use-orders-watcher";
 import { useRequestsWatcher } from "@/hooks/use-requests-watcher";
+import { useJobBoardWatcher } from "@/hooks/use-job-board-watcher";
 import {
   useReadyRefiningCount,
   useRefiningWatcher,
@@ -146,6 +147,7 @@ export default function AppLayout() {
   useInvitationsWatcher(user?.id ?? null);
   useOrdersWatcher(user?.id ?? null);
   useRequestsWatcher(user?.id ?? null);
+  useJobBoardWatcher(user?.id ?? null);
   // Refining orders reaching their end, told from here as well.
   useRefiningWatcher(user?.id ?? null);
 

@@ -26,7 +26,8 @@ export type OverlayLabel =
   | "nps"
   | "chat"
   | "radar"
-  | "halo";
+  | "halo"
+  | "jobs";
 
 /**
  * The three modes, in the order the button steps through them.
@@ -83,6 +84,8 @@ export const DEFAULT_OVERLAY_OPACITY: OverlayOpacity = {
   radar: "shaded",
   // One distance watched during the jump: shaded, like the NPS.
   halo: "shaded",
+  // A short list read over the game: shaded, like the NPS.
+  jobs: "shaded",
 };
 
 /** Steps one overlay to its next mode. Called by the button that overlay carries. */
