@@ -45,7 +45,8 @@
     "yieldUnreadable": "Rendement illisible sur la capture",
     "quantity": "Quantité invalide",
     "locationUnknown": "Lieu introuvable : {name}",
-    "location": "Lieu requis"
+    "location": "Lieu requis",
+    "quantityUnreadable": "Quantité illisible sur la capture"
   },
   "status": {
     "newLot": "Nouveau lot",
@@ -62,5 +63,15 @@
   "errorsKept": "Les lignes en erreur restent dans le tableau après l'ajout.",
   "cancel": "Annuler",
   "saving": "Enregistrement…",
-  "submit": "{count, plural, =0 {Ajouter} one {Ajouter # objet} other {Ajouter # objets}}"
+  "submit": "{count, plural, =0 {Ajouter} one {Ajouter # objet} other {Ajouter # objets}}",
+  "tooltip": {
+    "title": "Ajouter depuis des captures d'infobulles",
+    "hint": "Collez (Ctrl V) ou déposez une capture de l'infobulle d'un objet ou d'une caisse de minerai : chaque objet lu devient une ligne à vérifier. Le raccourci de capture fait de même depuis le jeu.",
+    "choose": "Choisir des images",
+    "waiting": "En attente…",
+    "reading": "Lecture…",
+    "nothing": "Aucun objet lu",
+    "error": "Lecture impossible",
+    "dismiss": "Retirer la capture"
+  }
 }

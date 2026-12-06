@@ -45,7 +45,8 @@
     "yieldUnreadable": "Yield unreadable on the capture",
     "quantity": "Invalid quantity",
     "locationUnknown": "Unknown location: {name}",
-    "location": "Location required"
+    "location": "Location required",
+    "quantityUnreadable": "Quantity unreadable on the capture"
   },
   "status": {
     "newLot": "New lot",
@@ -62,5 +63,15 @@
   "errorsKept": "Rows in error stay in the table after adding.",
   "cancel": "Cancel",
   "saving": "Saving…",
-  "submit": "{count, plural, =0 {Add} one {Add # item} other {Add # items}}"
+  "submit": "{count, plural, =0 {Add} one {Add # item} other {Add # items}}",
+  "tooltip": {
+    "title": "Add from tooltip screenshots",
+    "hint": "Paste (Ctrl V) or drop a screenshot of an item's or an ore box's tooltip: each item read becomes a row to check. The capture shortcut does the same from the game.",
+    "choose": "Choose images",
+    "waiting": "Waiting…",
+    "reading": "Reading…",
+    "nothing": "No item read",
+    "error": "Could not read",
+    "dismiss": "Remove the capture"
+  }
 }

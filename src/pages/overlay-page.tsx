@@ -27,6 +27,8 @@ import {
   parseWorkOrderText,
   workOrderImportRoute,
 } from "@/lib/refinery-work-order";
+import { isItemTooltip, parseItemTooltipText } from "@/lib/item-tooltip";
+import { tooltipImportRoute } from "@/lib/tooltip-import";
 import { listRefiningJobs } from "@/lib/api/refining";
 import { isFinished } from "@/lib/refining";
 import { openMainRoute } from "@/lib/main-window";
@@ -149,7 +151,8 @@ export default function OverlayPage() {
 
   // Text recognised from a screen capture lands straight in the search bar —
   // unless it reads as an in-game mission log, which is cargo, or as a
-  // completed refinery work order, which goes to the inventory's bulk add.
+  // completed refinery work order or an item tooltip, which go to the
+  // inventory's bulk add.
   useEffect(() => {
     const pending = listen<string>(SEARCH_EVENT, (event) => {
       const mission = parseMissionText(event.payload);
@@ -176,6 +179,21 @@ export default function OverlayPage() {
         void invoke("close_search_overlay")
           .then(() => workOrderRoute(workOrder, signedIn.current))
           .then(openMainRoute)
+          .catch((cause) => {
+            console.error("cannot open the bulk add", cause);
+          });
+        return;
+      }
+
+      const tooltip = parseItemTooltipText(event.payload);
+
+      if (isItemTooltip(tooltip)) {
+        // As a work order: the lot needs a place, and checking against the
+        // capture. Captured one after another, the tooltips pile up in the
+        // bulk add, each a row.
+        setCargo(null);
+        void invoke("close_search_overlay")
+          .then(() => openMainRoute(tooltipImportRoute(tooltip)))
           .catch((cause) => {
             console.error("cannot open the bulk add", cause);
           });

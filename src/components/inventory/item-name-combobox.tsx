@@ -53,6 +53,7 @@ export function ItemNameCombobox({
   required,
   autoFocus,
   onPaste,
+  title,
   "aria-label": ariaLabel,
 }: {
   value: string;
@@ -66,6 +67,8 @@ export function ItemNameCombobox({
   required?: boolean;
   autoFocus?: boolean;
   onPaste?: (e: ClipboardEvent<HTMLInputElement>) => void;
+  /** Shown on hover: what a capture read, to check the name against. */
+  title?: string;
   "aria-label"?: string;
 }) {
   const t = useTranslations("Inventory");
@@ -214,6 +217,7 @@ export function ItemNameCombobox({
         required={required}
         value={value}
         placeholder={placeholder}
+        title={title}
         onChange={(e) => {
           onChange(e.target.value);
           setOpen(true);
