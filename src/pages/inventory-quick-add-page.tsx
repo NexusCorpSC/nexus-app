@@ -26,6 +26,10 @@ import {
   readWorkOrderImport,
   WORK_ORDER_PARAM,
 } from "@/lib/refinery-work-order";
+import { TooltipCapture } from "@/components/inventory/tooltip-capture";
+import type { TooltipLot } from "@/lib/item-tooltip";
+import { readTooltipImport, TOOLTIP_PARAM } from "@/lib/tooltip-import";
+import { convertQty } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import type { Location } from "@/types/nexus";
 
@@ -41,10 +45,12 @@ type Row = {
   locationText?: string;
   orgVisible: boolean;
   /**
-   * Read from a refinery work order: its yield must be there, where a typed
-   * row without a quantity counts one.
+   * Read from a refinery work order or an item tooltip: its quantity must be
+   * there, where a typed row without one counts one.
    */
   fromCapture?: boolean;
+  /** The line OCR read, shown over the name to check against. */
+  raw?: string;
 };
 
 /** What the capture of a work order brought, shown above the table. */
@@ -183,6 +189,12 @@ export default function InventoryQuickAddPage() {
     setNotice(null);
   }, [workOrderParam, setSearchParams, defaultOrg]);
 
+  // An item tooltip read from a capture (see `overlay-page.tsx`): its lots
+  // join the rows already filled in, so tooltips captured one after another
+  // pile up. Read once, then dropped from the route.
+  const tooltipParam = searchParams.get(TOOLTIP_PARAM);
+  const tooltipConsumedRef = useRef<string | null>(null);
+
   const itemsQuery = useQuery({
     queryKey: ["inventory-items", ""],
     queryFn: () => listInventoryItems(),
@@ -282,7 +294,10 @@ export default function InventoryQuickAddPage() {
     if (row.fromCapture && !row.quantity.trim()) {
       return {
         kind: "error",
-        message: t("errors.yieldUnreadable"),
+        // A tooltip's row carries what OCR read; a work order's, its yield.
+        message: row.raw
+          ? t("errors.quantityUnreadable")
+          : t("errors.yieldUnreadable"),
         field: "quantity",
       };
     }
@@ -346,6 +361,60 @@ export default function InventoryQuickAddPage() {
       message: held ? t("status.newLot") : t("status.newItem"),
     };
   };
+
+  /**
+   * The lots read from a tooltip's capture, as rows after those already
+   * filled in. A resource is counted in the unit the reader already counts
+   * it in, when that is the same measure — cSCU for a refinery's yield — so
+   * the capture tops up that lot rather than starting another.
+   */
+  const addCaptured = (lots: Omit<TooltipLot, "known">[]) => {
+    const captured: Row[] = lots.map((lot) => {
+      const held = lot.unit ? heldUnit(lot.name) : undefined;
+      const converted =
+        held && lot.quantity !== undefined
+          ? convertQty(lot.quantity, lot.unit, held)
+          : undefined;
+      const unit = converted !== undefined ? held : lot.unit;
+      const quantity = converted ?? lot.quantity;
+      return {
+        key: nextKey.current++,
+        name: lot.name,
+        quality: lot.quality?.toString() ?? "",
+        quantity: quantity !== undefined ? String(quantity) : "",
+        unit: unit ?? "",
+        locationId: "",
+        orgVisible: defaultOrg,
+        fromCapture: true,
+        raw: lot.raw,
+      };
+    });
+    setRows((prev) => [
+      ...prev.filter((row) => statusOf(row).kind !== "empty"),
+      ...captured,
+    ]);
+    setNotice(null);
+  };
+  const addCapturedRef = useRef(addCaptured);
+  useEffect(() => {
+    addCapturedRef.current = addCaptured;
+  });
+
+  // Taken once the inventory is read: the unit a resource is already counted
+  // in decides the unit of its row.
+  const itemsRead = itemsQuery.isFetched;
+  useEffect(() => {
+    if (tooltipParam === null) {
+      // Dropped from the route: the same tooltip captured again is new.
+      tooltipConsumedRef.current = null;
+      return;
+    }
+    if (tooltipConsumedRef.current === tooltipParam || !itemsRead) return;
+    tooltipConsumedRef.current = tooltipParam;
+    const lots = readTooltipImport(tooltipParam);
+    setSearchParams({}, { replace: true });
+    if (lots) addCapturedRef.current(lots);
+  }, [tooltipParam, setSearchParams, itemsRead]);
 
   const statuses = rows.map(statusOf);
   const ready = statuses.flatMap((s) =>
@@ -480,6 +549,8 @@ export default function InventoryQuickAddPage() {
     <>
       <BackLink to="/inventory">{t("back")}</BackLink>
       <PageHeader title={t("title")} description={t("description")} />
+
+      <TooltipCapture onLots={addCaptured} />
 
       {capture ? (
         <Card className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-nexus-accent/25 px-4 py-3 text-[13px] text-nexus-bright">
@@ -649,6 +720,7 @@ export default function InventoryQuickAddPage() {
                       onChange={(name) => update(row.key, { name })}
                       onPaste={handlePaste(row)}
                       placeholder={t("namePlaceholder")}
+                      title={row.raw}
                       aria-label={t("columns.name")}
                       invalid={errorField === "name"}
                       className={CELL}

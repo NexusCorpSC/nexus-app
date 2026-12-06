@@ -1779,6 +1779,17 @@ async fn recognize_selection(
     Ok(text)
 }
 
+/// Reads a screenshot pasted or dropped in the bulk add: the image file's
+/// bytes are the request's body. Only the text comes back; the bulk add makes
+/// rows of it.
+#[tauri::command]
+async fn recognize_image(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected the image as raw bytes".to_string());
+    };
+    capture::recognize_image(bytes.clone()).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Before anything else: a panic raised while the app is being built, or
@@ -1851,6 +1862,7 @@ pub fn run() {
             open_main_route,
             cancel_capture,
             recognize_selection,
+            recognize_image,
             radial_capture,
             radial_open_main,
             show_overlay,

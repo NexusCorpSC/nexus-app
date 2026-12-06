@@ -45,7 +45,8 @@
     "yieldUnreadable": "Rendimiento ilegible en la captura",
     "quantity": "Cantidad no válida",
     "locationUnknown": "Lugar no encontrado: {name}",
-    "location": "Lugar requerido"
+    "location": "Lugar requerido",
+    "quantityUnreadable": "Cantidad ilegible en la captura"
   },
   "status": {
     "newLot": "Nuevo lote",
@@ -62,5 +63,15 @@
   "errorsKept": "Las líneas con errores permanecen en la tabla después del añadido.",
   "cancel": "Cancelar",
   "saving": "Guardando…",
-  "submit": "{count, plural, =0 {Añadir} one {Añadir # objeto} other {Añadir # objetos}}"
+  "submit": "{count, plural, =0 {Añadir} one {Añadir # objeto} other {Añadir # objetos}}",
+  "tooltip": {
+    "title": "Añadir desde capturas de descripciones emergentes",
+    "hint": "Pega (Ctrl V) o suelta una captura de la descripción emergente de un objeto o de una caja de mineral: cada objeto leído se convierte en una fila para revisar. El atajo de captura hace lo mismo desde el juego.",
+    "choose": "Elegir imágenes",
+    "waiting": "En espera…",
+    "reading": "Leyendo…",
+    "nothing": "Ningún objeto leído",
+    "error": "No se pudo leer",
+    "dismiss": "Quitar la captura"
+  }
 }

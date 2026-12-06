@@ -163,27 +163,54 @@ impl Capture {
 
         let region =
             xcap::image::imageops::crop_imm(&self.image, left, top, width, height).to_image();
-        let (mut pixels, width, height) = prepare(region);
-
-        let text = read_text(&pixels, width, height).await?;
-        if !is_work_order(&text) {
-            return Ok(text);
-        }
-
-        // A refinery work order is small light text on a dark panel, and read
-        // as it is, the engine drops its short names — "TIN" — outright. Grey
-        // and inverted into dark text on white, as Nexus Tools prepares the
-        // same panel for Tesseract, it keeps them. Only the work order is read
-        // again: the mission log is read well enough as it is.
-        invert(&mut pixels);
-
-        let inverted = read_text(&pixels, width, height).await?;
-        Ok(if is_work_order(&inverted) {
-            inverted
-        } else {
-            text
-        })
+        read_region(region).await
     }
+}
+
+/// Reads a screenshot pasted or dropped in the app — the bytes of an image
+/// file, PNG as the clipboard gives it — the way a region capture is read.
+#[cfg(windows)]
+pub async fn recognize_image(bytes: Vec<u8>) -> Result<String, String> {
+    let image = xcap::image::load_from_memory(&bytes)
+        .map_err(|e| format!("cannot decode the image: {e}"))?
+        .to_rgba8();
+    read_region(image).await
+}
+
+#[cfg(not(windows))]
+pub async fn recognize_image(_bytes: Vec<u8>) -> Result<String, String> {
+    Err(UNSUPPORTED.to_string())
+}
+
+/// The text in a region of the screen, read the way that suits what it shows.
+#[cfg(windows)]
+async fn read_region(region: xcap::image::RgbaImage) -> Result<String, String> {
+    let (mut pixels, width, height) = prepare(region);
+
+    let text = read_text(&pixels, width, height).await?;
+    let looks_like: fn(&str) -> bool = if is_work_order(&text) {
+        is_work_order
+    } else if is_item_tooltip(&text) {
+        is_item_tooltip
+    } else {
+        return Ok(text);
+    };
+
+    // A refinery work order is small light text on a dark panel, and read
+    // as it is, the engine drops its short names — "TIN" — outright. Grey
+    // and inverted into dark text on white, as Nexus Tools prepares the
+    // same panel for Tesseract, it keeps them. An item tooltip is the same
+    // light text on a dark, half-transparent panel, its resources on
+    // coloured tags. Only these are read again: the mission log is read well
+    // enough as it is.
+    invert(&mut pixels);
+
+    let inverted = read_text(&pixels, width, height).await?;
+    Ok(if looks_like(&inverted) {
+        inverted
+    } else {
+        text
+    })
 }
 
 /// Enlarges a crop and turns it into the BGRA8 pixels the engine reads.
@@ -280,6 +307,15 @@ pub async fn read_both_ways(region: xcap::image::RgbaImage) -> Result<(String, S
 fn is_work_order(text: &str) -> bool {
     let text = text.to_lowercase();
     text.contains("yielded") || (text.contains("materials") && text.contains("quality"))
+}
+
+/// Whether text read looks like an item tooltip: the labels of its property
+/// lines, "Capacity:" over a box of ore, "Volume:" over any other object.
+/// The frontend decides for good (see `item-tooltip.ts`).
+#[cfg(windows)]
+fn is_item_tooltip(text: &str) -> bool {
+    let text = text.to_lowercase();
+    text.contains("capacity") || text.contains("volume")
 }
 
 /// The OS engine, made once: the NPS reads the screen every second or so.
