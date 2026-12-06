@@ -400,18 +400,21 @@ export default function InventoryQuickAddPage() {
     addCapturedRef.current = addCaptured;
   });
 
+  // Taken once the inventory is read: the unit a resource is already counted
+  // in decides the unit of its row.
+  const itemsRead = itemsQuery.isFetched;
   useEffect(() => {
     if (tooltipParam === null) {
       // Dropped from the route: the same tooltip captured again is new.
       tooltipConsumedRef.current = null;
       return;
     }
-    if (tooltipConsumedRef.current === tooltipParam) return;
+    if (tooltipConsumedRef.current === tooltipParam || !itemsRead) return;
     tooltipConsumedRef.current = tooltipParam;
     const lots = readTooltipImport(tooltipParam);
     setSearchParams({}, { replace: true });
     if (lots) addCapturedRef.current(lots);
-  }, [tooltipParam, setSearchParams]);
+  }, [tooltipParam, setSearchParams, itemsRead]);
 
   const statuses = rows.map(statusOf);
   const ready = statuses.flatMap((s) =>

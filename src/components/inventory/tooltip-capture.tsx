@@ -22,6 +22,32 @@ type Capture = {
 const KEPT = 8;
 
 /**
+ * The image as PNG bytes, the only format the Rust side decodes: the game
+ * saves its screenshots as JPEG, which the webview turns into PNG here.
+ */
+async function pngBytes(file: File): Promise<Uint8Array> {
+  if (file.type === "image/png") {
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas 2D is not available");
+    context.drawImage(bitmap, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    );
+    if (!blob) throw new Error("cannot convert the image to PNG");
+    return new Uint8Array(await blob.arrayBuffer());
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
  * Screenshots of in-game item tooltips, pasted (Ctrl+V anywhere on the page),
  * dropped or picked, read by the Windows OCR one after another: each object
  * read becomes a row of the bulk add, to check before anything is added. The
@@ -68,7 +94,7 @@ export function TooltipCapture({
       queue.current = queue.current.then(async () => {
         update(key, { status: "reading" });
         try {
-          const bytes = new Uint8Array(await file.arrayBuffer());
+          const bytes = await pngBytes(file);
           const text = await invoke<string>("recognize_image", bytes);
           const result = parseItemTooltipText(text);
           if (!isItemTooltip(result)) {
