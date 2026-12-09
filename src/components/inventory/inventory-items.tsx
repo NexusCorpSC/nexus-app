@@ -169,7 +169,10 @@ function qualityTier(quality: number) {
     return { pill: "bg-amber-400/12 text-amber-300", bar: "bg-amber-300" };
   }
   if (quality >= 500) {
-    return { pill: "bg-nexus-accent/12 text-nexus-accent", bar: "bg-nexus-accent" };
+    return {
+      pill: "bg-nexus-accent/12 text-nexus-accent",
+      bar: "bg-nexus-accent",
+    };
   }
   return { pill: "bg-nexus-muted/15 text-nexus-muted", bar: "bg-nexus-muted" };
 }
@@ -306,7 +309,9 @@ function InventoryGroupCard<T extends InventoryDisplayItem>({
             {group.name}
           </h3>
           <p className="mt-1 text-xs text-nexus-dim">
-            {multi ? `${t("lotsCount", { count: group.lots.length })} · ` : null}
+            {multi
+              ? `${t("lotsCount", { count: group.lots.length })} · `
+              : null}
             {t("updatedAt", { date: formatShortDate(group.updatedAt) })}
           </p>
         </div>
@@ -483,6 +488,8 @@ export function AdjustQuantityButton({
   icon: IconOverride,
   max,
   maxMessage,
+  onSubmitAll,
+  allHint,
 }: {
   mode: "add" | "remove";
   disabled?: boolean;
@@ -493,6 +500,10 @@ export function AdjustQuantityButton({
   /** Most that may be asked for; above it, `maxMessage` is shown. */
   max?: number;
   maxMessage?: string;
+  /** When given, an empty field is allowed and calls this instead (all of it). */
+  onSubmitAll?: () => void;
+  /** Shown under the field when `onSubmitAll` is given. */
+  allHint?: string;
 }) {
   const t = useTranslations("Inventory");
   const [open, setOpen] = useState(false);
@@ -528,15 +539,18 @@ export function AdjustQuantityButton({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (onSubmitAll && value.trim() === "") {
+      onSubmitAll();
+      close();
+      return;
+    }
     const amount = Number(value.replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0) {
       setError(t("adjust.invalid"));
       return;
     }
     if (max !== undefined && amount > max) {
-      setError(
-        maxMessage ?? t("adjust.atMost", { max: formatQuantity(max) }),
-      );
+      setError(maxMessage ?? t("adjust.atMost", { max: formatQuantity(max) }));
       return;
     }
     onSubmit(amount);
@@ -567,10 +581,17 @@ export function AdjustQuantityButton({
             inputMode="decimal"
             autoFocus
             value={value}
-            placeholder={t("adjust.placeholder")}
+            placeholder={
+              onSubmitAll
+                ? t("adjust.placeholderOptional")
+                : t("adjust.placeholder")
+            }
             onChange={(event) => setValue(event.target.value)}
             className="h-8 w-full rounded-md border border-nexus-accent/20 bg-nexus-abyss px-2 font-mono text-[13px] text-nexus-white focus:border-nexus-accent/50 focus:outline-none"
           />
+          {onSubmitAll && allHint ? (
+            <p className="text-xs text-nexus-muted">{allHint}</p>
+          ) : null}
           {error ? <p className="text-xs text-red-300">{error}</p> : null}
           <button
             type="submit"

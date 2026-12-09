@@ -23,6 +23,7 @@
   "reservedInParcel": "{quantity} réservés dans un colis en attente",
   "inPackage": "{quantity} dans le colis",
   "packageAdd": "Ajouter au colis",
+  "packageAllHint": "Laissez vide pour ajouter tout le lot.",
   "exceedsAvailable": "Seuls {available} sont disponibles : le reste est réservé.",
   "locationUnknown": "Lieu inconnu",
   "qualityTitle": "Qualité {quality} / 1000",
@@ -44,6 +45,7 @@
     "invalid": "Quantité invalide",
     "atMost": "Au plus {max}",
     "placeholder": "Quantité",
+    "placeholderOptional": "Quantité (facultatif)",
     "submit": "Valider"
   },
   "location": {

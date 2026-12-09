@@ -23,6 +23,7 @@
   "reservedInParcel": "{quantity} reserved in a waiting parcel",
   "inPackage": "{quantity} in the package",
   "packageAdd": "Add to package",
+  "packageAllHint": "Leave empty to add the whole lot.",
   "exceedsAvailable": "Only {available} available: the rest is reserved.",
   "locationUnknown": "Unknown location",
   "qualityTitle": "Quality {quality} / 1000",
@@ -44,6 +45,7 @@
     "invalid": "Invalid quantity",
     "atMost": "At most {max}",
     "placeholder": "Quantity",
+    "placeholderOptional": "Quantity (optional)",
     "submit": "Confirm"
   },
   "location": {
