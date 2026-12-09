@@ -444,6 +444,10 @@ export default function InventoryPage() {
                           fromDisplayQty(amount, active.unit),
                         )
                       }
+                      onSubmitAll={() =>
+                        addToPackage(active, availableOf(active))
+                      }
+                      allHint={t("packageAllHint")}
                     />
                     <SellLotButton
                       lot={active}
