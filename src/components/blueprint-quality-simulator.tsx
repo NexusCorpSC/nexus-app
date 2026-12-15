@@ -90,6 +90,12 @@ export function BlueprintQualitySimulator({
     translated(`props.${key}`) ?? fallback;
   const statLabel = (stat: BlueprintCraftedStat) =>
     translated(`stats.${stat.id}`) ?? stat.id;
+  // "Burst #2": two modes sharing a name, numbered by the import.
+  const modeLabel = (group: string) => {
+    const [, name = group, rank] = /^(.*?)(?: ?#(\d+))?$/.exec(group) ?? [];
+    const label = (name && translated(`modes.${name}`)) || name;
+    return rank ? `${label} #${rank}`.trim() : label;
+  };
 
   const setQuality = (index: number, value: number, optionIndex?: number) =>
     setQualities((current) =>
@@ -181,7 +187,7 @@ export function BlueprintQualitySimulator({
                       colSpan={4}
                       className="px-3 pt-3 pb-1 text-left text-[11px] font-semibold text-amber-300"
                     >
-                      {translated(`modes.${group}`) ?? group}
+                      {modeLabel(group)}
                     </th>
                   </tr>
                 ) : null}
