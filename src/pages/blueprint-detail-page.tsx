@@ -8,6 +8,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { getBlueprint } from "@/lib/api/blueprints";
 import { BlueprintOrgOwners } from "@/components/blueprint-org-owners";
 import { BlueprintWikeloSection } from "@/components/wikelo-trades";
+import { BlueprintQualitySimulator } from "@/components/blueprint-quality-simulator";
+import { hasQualityModifiers } from "@/lib/blueprint-quality";
 import {
   BlueprintAddButton,
   BlueprintRemoveButton,
@@ -172,6 +174,10 @@ export default function BlueprintDetailPage() {
               </p>
             )}
           </Card>
+
+          {blueprint.recipe && hasQualityModifiers(blueprint.recipe) ? (
+            <BlueprintQualitySimulator recipe={blueprint.recipe} />
+          ) : null}
 
           {blueprint.wikeloTrades?.length ? (
             <BlueprintWikeloSection
