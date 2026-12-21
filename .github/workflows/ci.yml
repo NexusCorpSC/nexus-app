@@ -56,6 +56,9 @@ jobs:
       - name: Check translations
         run: npm run i18n:check
 
+      - name: Check the code shared with the site
+        run: npm run shared:check
+
       # Must run before anything that compiles the crate (clippy, tauri build):
       # build.rs calls tauri_build::build(), which resolves `frontendDist`
       # (../dist) and fails if it is missing. `cargo fmt` does not compile, so

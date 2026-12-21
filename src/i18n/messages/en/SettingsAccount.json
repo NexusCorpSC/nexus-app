@@ -25,5 +25,10 @@
     "siteHint": "Drawn blueprints and new items are submitted on the website, along with your history and the leaderboard.",
     "openSite": "My contributions on the website",
     "loading": "Loading…"
+  },
+  "data": {
+    "title": "Your data",
+    "hint": "Download everything Nexus keeps about you, or delete your account, from the site.",
+    "openSite": "My data on the site"
   }
 }

@@ -25,5 +25,10 @@
     "siteHint": "Los planos dibujados y los nuevos objetos se proponen en la web, junto con tu historial y la clasificación.",
     "openSite": "Mis contribuciones en la web",
     "loading": "Cargando…"
+  },
+  "data": {
+    "title": "Tus datos",
+    "hint": "Descarga todo lo que Nexus guarda sobre ti, o elimina tu cuenta, desde el sitio.",
+    "openSite": "Mis datos en el sitio"
   }
 }
