@@ -20,7 +20,7 @@
   "noResultsDescription": "Prueba con otro nombre, otra calidad u otro lugar.",
   "emptyTitle": "Inventario vacío",
   "emptyDescription": "Añade un primer recurso para encontrarlo desde el escritorio.",
-  "reservedInParcel": "{quantity} reservados en un paquete pendiente",
+  "reservedInParcel": "{quantity} reservados (paquetes en espera o pedidos)",
   "inPackage": "{quantity} en el paquete",
   "packageAdd": "Añadir al paquete",
   "packageAllHint": "Déjalo vacío para añadir todo el lote.",

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "@/App";
+import ErrorBoundary from "@/components/error-boundary";
 import ThemeRoot, { markWindowKind } from "@/components/theme/theme-root";
 import { AuthProvider } from "@/auth/auth-context";
 import { I18nProvider } from "@/i18n/i18n-provider";
@@ -59,7 +60,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               remounts what is under it, and must not sign anyone out. */}
           <I18nProvider>
             <ThemeRoot />
-            <App />
+            <ErrorBoundary onRetry={() => window.location.reload()}>
+              <App />
+            </ErrorBoundary>
           </I18nProvider>
         </AuthProvider>
       </HashRouter>

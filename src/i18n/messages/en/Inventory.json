@@ -20,7 +20,7 @@
   "noResultsDescription": "Try another name, quality or location.",
   "emptyTitle": "Empty inventory",
   "emptyDescription": "Add a first resource to find it again from your desktop.",
-  "reservedInParcel": "{quantity} reserved in a waiting parcel",
+  "reservedInParcel": "{quantity} reserved (pending parcels or orders)",
   "inPackage": "{quantity} in the package",
   "packageAdd": "Add to package",
   "packageAllHint": "Leave empty to add the whole lot.",
