@@ -172,6 +172,7 @@
     "patrol": "Patrulla: {title}",
     "declare": "Declarar",
     "toReview": "{count, plural, one {# entrega por validar} other {# entregas por validar}}",
+    "signIn": "Inicia sesión en la app para ver tus contratos.",
     "loading": "Cargando…",
     "error": "No se puede acceder al Job Board.",
     "empty": "Ningún contrato en curso. Abre el Job Board para tomar uno.",

@@ -15,7 +15,9 @@ import {
   sharingErrorMessage,
 } from "@/lib/api/player-positions";
 import { declarePlaying } from "@/lib/api/presence";
+import { useAuth } from "@/auth/auth-context";
 import { presenceChanged, usePresenceSync } from "@/hooks/use-presence";
+import { useWindowVisible } from "@/hooks/use-window-visible";
 import { bodyAt, positionOf, type Fix } from "@/lib/nps";
 import type { NpsBody } from "@/types/nexus";
 import {
@@ -40,16 +42,22 @@ const MIN_MOVE_M = 50;
 
 /**
  * Mon réglage de partage, le même que sur le site, et de quoi le changer.
- * Relu de temps en temps : il se change aussi depuis la Star Map.
+ * Relu de temps en temps : il se change aussi depuis la Star Map. Seulement
+ * quand quelqu'un regarde, ou quand le partage est actif : les relevés partent
+ * même fenêtre masquée, et une coupure faite sur le site doit les arrêter.
  */
 export function usePositionSharing() {
   const queryClient = useQueryClient();
+  const { user, loading } = useAuth();
+  const visible = useWindowVisible();
   usePresenceSync(POSITION_SHARING_KEY);
 
   const query = useQuery({
     queryKey: POSITION_SHARING_KEY,
     queryFn: getMyPositionSharing,
-    refetchInterval: 60_000,
+    enabled: Boolean(user),
+    refetchInterval: (current) =>
+      visible || current.state.data?.sharing.enabled ? 60_000 : false,
   });
 
   const save = useMutation({
@@ -72,10 +80,18 @@ export function usePositionSharing() {
     },
   });
 
+  // Déconnecté, la dernière réponse reste en cache : elle ne compte plus.
+  const signedOut = !user && !loading;
   const unauthorized =
-    query.error instanceof ApiError && query.error.isUnauthorized;
+    signedOut || (query.error instanceof ApiError && query.error.isUnauthorized);
 
-  return { query, sharing: query.data ?? null, unauthorized, save, resume };
+  return {
+    query,
+    sharing: user ? (query.data ?? null) : null,
+    unauthorized,
+    save,
+    resume,
+  };
 }
 
 /** Les joueurs en jeu que je vois, relus toutes les 10 s quand `enabled`. */

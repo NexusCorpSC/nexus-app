@@ -172,6 +172,7 @@
     "patrol": "Patrouille : {title}",
     "declare": "Déclarer",
     "toReview": "{count, plural, one {# livraison à valider} other {# livraisons à valider}}",
+    "signIn": "Connectez-vous dans l'app pour voir vos contrats.",
     "loading": "Chargement…",
     "error": "Le Job Board est injoignable.",
     "empty": "Aucun contrat en cours. Ouvrez le Job Board pour en prendre un.",
