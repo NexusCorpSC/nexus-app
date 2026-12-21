@@ -9,9 +9,11 @@
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parse } from "@formatjs/icu-messageformat-parser";
 
-const ROOT = new URL("../src/i18n/", import.meta.url).pathname;
+// Not `.pathname`, which starts with a slash before the drive on Windows.
+const ROOT = fileURLToPath(new URL("../src/i18n/", import.meta.url));
 const DIR = join(ROOT, "messages");
 const REFERENCE = "fr";
 
