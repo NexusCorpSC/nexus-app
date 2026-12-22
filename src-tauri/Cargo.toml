@@ -60,7 +60,7 @@ prost = "0.14"
 # `xcap` grabs the monitor pixels; `windows` exposes Windows.Media.Ocr, the OCR
 # engine shipped with the OS — no Tesseract binary or training data to bundle.
 [target."cfg(windows)".dependencies]
-xcap = "0.9.11"
+xcap = "0.10.2"
 # The microphone, for talking to Nexus Chat (`src/voice.rs`): WASAPI, read
 # from Rust so a hidden overlay or the game holding the focus cannot stop it.
 cpal = "0.18.2"
