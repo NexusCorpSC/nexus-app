@@ -165,17 +165,6 @@ d'ici ne répond à aucune capacité, la règle est tenue à la main.
 `getSessionCookie` et `setSessionCookie` côté frontend, `session::open` côté
 Rust ; une valeur en clair d'une version précédente est chiffrée à sa lecture.
 
-## Fenêtres créées à la demande
-
-Chaque fenêtre est une page web entière. Celles marquées `"create": false` dans
-`tauri.conf.json` ne sont créées qu'à leur première ouverture, par `show_window`
-(`src-tauri/src/overlays.rs`), puis gardées. Les autres existent dès le
-lancement parce qu'elles doivent répondre avant d'être ouvertes : l'escouade au
-menu radial, le NPS à « Marquer ma position », le chat à son micro.
-
-Une page créée ainsi a manqué tout ce qui a été diffusé avant elle : elle relit
-son état au montage, une fois abonnée à l'évènement qui le change.
-
 **Ce que la superposition d'escouade en fait.** Elle dit à Rust quelle
 escouade elle regarde (`feed_set_squad`) — une autre escouade, c'est un autre
 flux — et met chaque `squad://view` dans son cache React Query, sous la clé de
@@ -219,6 +208,17 @@ position du curseur tant qu'une superposition est verrouillée, et rend la souri
 `set_ignore_cursor_events`, basculé dans un sens puis dans l'autre. Le bouton
 redéclare sa zone quand la fenêtre est redimensionnée, puisque l'en-tête se
 réorganise sous lui.
+
+## Fenêtres créées à la demande
+
+Chaque fenêtre est une page web entière. Celles marquées `"create": false` dans
+`tauri.conf.json` ne sont créées qu'à leur première ouverture, par `show_window`
+(`src-tauri/src/overlays.rs`), puis gardées. Les autres existent dès le
+lancement parce qu'elles doivent répondre avant d'être ouvertes : l'escouade au
+menu radial, le NPS à « Marquer ma position », le chat à son micro.
+
+Une page créée ainsi a manqué tout ce qui a été diffusé avant elle : elle relit
+son état au montage, une fois abonnée à l'évènement qui le change.
 
 ## Thèmes d'interface
 
