@@ -1,6 +1,6 @@
 [package]
 name = "nexus-app"
-version = "0.68.2"
+version = "0.68.3"
 description = "Desktop client for Nexus Tools"
 authors = ["Nexus Corp"]
 edition = "2021"
@@ -60,11 +60,11 @@ prost = "0.14"
 # `xcap` grabs the monitor pixels; `windows` exposes Windows.Media.Ocr, the OCR
 # engine shipped with the OS — no Tesseract binary or training data to bundle.
 [target."cfg(windows)".dependencies]
-xcap = "0.9.7"
+xcap = "0.9.11"
 # The microphone, for talking to Nexus Chat (`src/voice.rs`): WASAPI, read
 # from Rust so a hidden overlay or the game holding the focus cannot stop it.
 cpal = "0.18.2"
-windows = { version = "0.62.2", features = [
+windows = { version = "0.101.0", features = [
     "Foundation",
     "Globalization",
     "Graphics_Imaging",
