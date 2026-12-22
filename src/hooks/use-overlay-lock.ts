@@ -24,9 +24,15 @@ export function useOverlayLocked(label: string): boolean {
         console.error("cannot read the overlay lock", error);
       });
 
-    void listen<boolean>(OVERLAY_LOCK_EVENT, (event) => {
-      setLocked(event.payload);
-    })
+    // Only the lock of this window: without a target, a listener also hears
+    // what Rust sends to the others, and locking one would lock them all.
+    void listen<boolean>(
+      OVERLAY_LOCK_EVENT,
+      (event) => {
+        setLocked(event.payload);
+      },
+      { target: label },
+    )
       .then((stop) => {
         if (gone) stop();
         else unlisten = stop;

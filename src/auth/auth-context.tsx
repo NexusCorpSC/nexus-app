@@ -58,6 +58,10 @@ function syncFeed() {
   });
 }
 
+/** Between two checks of a session the site could not answer for. */
+const FIRST_RETRY_MS = 5_000;
+const MAX_RETRY_MS = 5 * 60_000;
+
 type AuthState = {
   user: CurrentUser | null;
   /** True until the persisted session has been checked on startup. */
@@ -93,29 +97,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const attempt = useRef(0);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const check = useCallback(async (): Promise<"known" | "unreachable"> => {
     try {
       const cookie = await getSessionCookie();
       if (!cookie) {
         setUser(null);
-        return;
+        return "known";
       }
       setUser(await authApi.getCurrentUser());
+      return "known";
     } catch (error) {
       // A rejected or expired session should not keep a dead cookie around.
       if (error instanceof ApiError && error.isUnauthorized) {
         await setSessionCookie(null);
+        setUser(null);
+        return "known";
       }
-      setUser(null);
+      // The site did not answer: that says nothing about the session.
+      console.error("cannot check the session", error);
+      return "unreachable";
     } finally {
-      setLoading(false);
       syncFeed();
     }
   }, []);
 
+  const retry = useRef<number | undefined>(undefined);
+
+  const refresh = useCallback(async () => {
+    window.clearTimeout(retry.current);
+    setLoading(true);
+    const answer = await check().catch(() => "unreachable" as const);
+    setLoading(false);
+
+    // Asked again until the site answers, in the background: the overlays
+    // live as long as the app and have nothing else to make them look again.
+    const later = (delay: number) => {
+      window.clearTimeout(retry.current);
+      retry.current = window.setTimeout(() => {
+        void check()
+          .catch(() => "unreachable" as const)
+          .then((next) => {
+            if (next === "unreachable") later(Math.min(delay * 2, MAX_RETRY_MS));
+          });
+      }, delay);
+    };
+    if (answer === "unreachable") later(FIRST_RETRY_MS);
+  }, [check]);
+
   useEffect(() => {
     void refresh();
+    return () => window.clearTimeout(retry.current);
   }, [refresh]);
 
   // The session lives in the shared store, so the other windows only need to be
@@ -202,6 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    window.clearTimeout(retry.current);
     await authApi.signOut();
     setUser(null);
     queryClient.clear();

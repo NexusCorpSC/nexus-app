@@ -27,7 +27,10 @@ import {
   type PositionSharing,
 } from "@/types/player-positions";
 
-export const POSITION_SHARING_KEY = ["position-sharing"] as const;
+const POSITION_SHARING_KEY = ["position-sharing"] as const;
+/** Par joueur : la réponse d'un compte ne sert pas au suivant. */
+const sharingKey = (userId: string | undefined) =>
+  [...POSITION_SHARING_KEY, userId ?? null] as const;
 export const PLAYERS_IN_GAME_KEY = ["players-in-game"] as const;
 
 /**
@@ -43,8 +46,8 @@ const MIN_MOVE_M = 50;
 /**
  * Mon réglage de partage, le même que sur le site, et de quoi le changer.
  * Relu de temps en temps : il se change aussi depuis la Star Map. Seulement
- * quand quelqu'un regarde, ou quand le partage est actif : les relevés partent
- * même fenêtre masquée, et une coupure faite sur le site doit les arrêter.
+ * quand quelqu'un regarde, ou quand le partage est actif, et à chaque fois que
+ * la fenêtre revient à l'écran.
  */
 export function usePositionSharing() {
   const queryClient = useQueryClient();
@@ -53,18 +56,24 @@ export function usePositionSharing() {
   usePresenceSync(POSITION_SHARING_KEY);
 
   const query = useQuery({
-    queryKey: POSITION_SHARING_KEY,
+    queryKey: sharingKey(user?.id),
     queryFn: getMyPositionSharing,
     enabled: Boolean(user),
     refetchInterval: (current) =>
       visible || current.state.data?.sharing.enabled ? 60_000 : false,
   });
 
+  const { refetch } = query;
+  const watching = visible && Boolean(user);
+  useEffect(() => {
+    if (watching) void refetch({ cancelRefetch: false });
+  }, [watching, refetch]);
+
   const save = useMutation({
     mutationFn: (input: Partial<PositionSharing>) =>
       setMyPositionSharing(input),
     onSuccess: (next, input) => {
-      queryClient.setQueryData(POSITION_SHARING_KEY, next);
+      queryClient.setQueryData(sharingKey(user?.id), next);
       void queryClient.invalidateQueries({ queryKey: PLAYERS_IN_GAME_KEY });
       // Activer déclare en jeu : la fenêtre principale doit le montrer.
       if (input.enabled !== undefined) presenceChanged();
@@ -108,9 +117,10 @@ type Sent = { at: number; body?: string; x: number; y: number; z: number };
 
 function patch(
   queryClient: QueryClient,
+  userId: string | undefined,
   change: (current: MyPositionSharing) => MyPositionSharing,
 ) {
-  queryClient.setQueryData<MyPositionSharing>(POSITION_SHARING_KEY, (current) =>
+  queryClient.setQueryData<MyPositionSharing>(sharingKey(userId), (current) =>
     current ? change(current) : current,
   );
 }
@@ -129,6 +139,7 @@ export function usePositionReporting(
   sharing: MyPositionSharing | null,
 ): string | null {
   const queryClient = useQueryClient();
+  const userId = useAuth().user?.id;
   const [error, setError] = useState<string | null>(null);
   const last = useRef<Sent | null>(null);
   const sending = useRef(false);
@@ -175,7 +186,7 @@ export function usePositionReporting(
     })
       .then((reported) => {
         setError(null);
-        patch(queryClient, (current) => ({
+        patch(queryClient, userId, (current) => ({
           ...current,
           playing: true,
           position: reported,
@@ -197,7 +208,7 @@ export function usePositionReporting(
       .finally(() => {
         sending.current = false;
       });
-  }, [active, fix, bodies, system, queryClient]);
+  }, [active, fix, bodies, system, queryClient, userId]);
 
   return active ? error : null;
 }

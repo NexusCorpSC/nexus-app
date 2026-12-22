@@ -31,15 +31,26 @@ function Crashed({
   );
 }
 
+/** A chunk that did not load: `lazy` remembers the failure for good. */
+function isLoadFailure(error: unknown): boolean {
+  return error instanceof Error && /dynamically imported module/i.test(error.message);
+}
+
 /**
  * Keeps a screen that fails while rendering from emptying its whole window.
  *
  * Without `onRetry`, the retry renders the children again; a window with
- * nothing around them reloads itself instead (`src/main.tsx`). A new
+ * nothing around them reloads itself instead (`src/main.tsx`), and so does one
+ * whose screen could not be loaded, which would only fail again. A new
  * `resetKey` retries too, without remounting children that did not fail.
  */
 export default class ErrorBoundary extends Component<
-  { children: ReactNode; resetKey?: string; onRetry?: () => void },
+  {
+    children: ReactNode;
+    resetKey?: string;
+    onRetry?: () => void;
+    onCrash?: () => void;
+  },
   { failed: boolean; error: unknown }
 > {
   state = { failed: false, error: null as unknown };
@@ -50,6 +61,7 @@ export default class ErrorBoundary extends Component<
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error("[ui] a screen failed to render", error, info.componentStack);
+    this.props.onCrash?.();
   }
 
   componentDidUpdate(previous: { resetKey?: string }) {
@@ -65,7 +77,10 @@ export default class ErrorBoundary extends Component<
         error={this.state.error}
         onRetry={
           this.props.onRetry ??
-          (() => this.setState({ failed: false, error: null }))
+          (() =>
+            isLoadFailure(this.state.error)
+              ? window.location.reload()
+              : this.setState({ failed: false, error: null }))
         }
       />
     );

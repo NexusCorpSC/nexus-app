@@ -4,8 +4,8 @@ import RequireAuth from "@/components/layout/require-auth";
 
 // Every screen is its own chunk. All fifteen windows run this file, each in
 // its own webview: an overlay should only load its own screen, not the main
-// window's forty. The chunks are on disk, so loading one is a matter of
-// milliseconds.
+// window's forty. The chunks are on disk; React still waits about
+// 300 ms before it replaces a fallback, once per window at launch.
 const AppLayout = lazy(() => import("@/components/layout/app-layout"));
 const BlueprintsPage = lazy(() => import("@/pages/blueprints-page"));
 const TelemetryPage = lazy(() => import("@/pages/telemetry-page"));

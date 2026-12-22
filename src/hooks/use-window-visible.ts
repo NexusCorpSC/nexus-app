@@ -20,10 +20,16 @@ export function useWindowVisible(): boolean {
     // An event is newer than the initial answer, whichever lands first.
     let told = false;
 
-    const pending = listen<boolean>(WINDOW_VISIBILITY_EVENT, (event) => {
-      told = true;
-      setVisible(event.payload);
-    });
+    // With its target: a listener without one hears what Rust sends to every
+    // window, `emit_to` included.
+    const pending = listen<boolean>(
+      WINDOW_VISIBILITY_EVENT,
+      (event) => {
+        told = true;
+        setVisible(event.payload);
+      },
+      { target: getCurrentWindow().label },
+    );
     // Asked once listening, so that nothing falls between the two.
     void pending
       .then(() => getCurrentWindow().isVisible())

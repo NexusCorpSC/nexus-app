@@ -1,11 +1,14 @@
 # One grouped PR a week for minor and patch versions, one PR each for majors,
-# to read before merging.
+# to read before merging. Tauri is left out: its npm and Rust packages have to
+# move together, or `tauri build` refuses them.
 version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "@tauri-apps/*"
     open-pull-requests-limit: 5
     groups:
       minor:
@@ -15,6 +18,8 @@ updates:
     directory: "/src-tauri"
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "tauri*"
     open-pull-requests-limit: 5
     groups:
       minor:
