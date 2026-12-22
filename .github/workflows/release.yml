@@ -17,7 +17,7 @@ jobs:
       TAG: ${{ github.ref_name }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The tag drives the release, but the installer filenames come from
       # tauri.conf.json. A mismatch would publish `v0.2.0` containing
@@ -74,7 +74,7 @@ jobs:
             throw "No release for $env:TAG. Create it (a draft is enough), then re-run this workflow."
           }
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -86,7 +86,7 @@ jobs:
           workspaces: src-tauri -> target
 
       - name: Cache Tauri bundler toolchains
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/AppData/Local/tauri
           key: tauri-bundler-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
