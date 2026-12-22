@@ -53,6 +53,12 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Check translations
+        run: npm run i18n:check
+
+      - name: Check the code shared with the site
+        run: npm run shared:check
+
       # Must run before anything that compiles the crate (clippy, tauri build):
       # build.rs calls tauri_build::build(), which resolves `frontendDist`
       # (../dist) and fails if it is missing. `cargo fmt` does not compile, so
@@ -65,6 +71,9 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Windows bundles
         run: npm run tauri:build

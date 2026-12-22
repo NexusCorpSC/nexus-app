@@ -3,6 +3,8 @@ import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "@/App";
+import ErrorBoundary from "@/components/error-boundary";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import ThemeRoot, { markWindowKind } from "@/components/theme/theme-root";
 import { AuthProvider } from "@/auth/auth-context";
 import { I18nProvider } from "@/i18n/i18n-provider";
@@ -49,6 +51,22 @@ const queryClient = new QueryClient({
 
 markWindowKind();
 
+/**
+ * Windows where nobody can press « Retry »: the clicks go through them, or
+ * only their page knows how to hide them. They start again on their own, a
+ * few times at most in case the page fails every time.
+ */
+const UNATTENDED = ["radial", "notifications", "banners", "capture"];
+const MAX_RELOADS = 3;
+
+function reloadUnattended() {
+  if (!UNATTENDED.includes(getCurrentWindow().label)) return;
+  const reloads = Number(sessionStorage.getItem("crash-reloads") ?? 0);
+  if (reloads >= MAX_RELOADS) return;
+  sessionStorage.setItem("crash-reloads", String(reloads + 1));
+  window.location.reload();
+}
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
@@ -59,7 +77,12 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               remounts what is under it, and must not sign anyone out. */}
           <I18nProvider>
             <ThemeRoot />
-            <App />
+            <ErrorBoundary
+              onRetry={() => window.location.reload()}
+              onCrash={reloadUnattended}
+            >
+              <App />
+            </ErrorBoundary>
           </I18nProvider>
         </AuthProvider>
       </HashRouter>

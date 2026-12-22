@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslations } from "use-intl";
+import ErrorBoundary from "@/components/error-boundary";
 import {
   House,
   LogIn,
@@ -27,7 +28,7 @@ import {
   type OverlayOpacity,
 } from "@/lib/overlay-opacity";
 import { useAuth } from "@/auth/auth-context";
-import { Spinner } from "@/components/ui";
+import { LoadingState, Spinner } from "@/components/ui";
 import { RailThemeChip } from "@/components/theme/rail-theme-chip";
 import { useUpdateWatcher } from "@/hooks/use-update-watcher";
 import { useContribWatcher } from "@/hooks/use-contrib-watcher";
@@ -477,7 +478,12 @@ export default function AppLayout() {
 
       <main ref={mainRef} className="nexus-backdrop flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-6 py-6 xl:px-10 xl:py-8">
-          <Outlet />
+          {/* By path, so that leaving a page that failed is enough to go on. */}
+          <ErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<LoadingState />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </main>
     </div>

@@ -1,6 +1,7 @@
 {
   "loading": "Chargement…",
   "error": "Une erreur est survenue.",
+  "crashed": "Cet écran a rencontré un problème et n'a pas pu s'afficher.",
   "retry": "Réessayer",
   "close": "Fermer",
   "cancel": "Annuler",

@@ -1,6 +1,7 @@
 {
   "loading": "Loading…",
   "error": "Something went wrong.",
+  "crashed": "This screen ran into a problem and could not be displayed.",
   "retry": "Retry",
   "close": "Close",
   "cancel": "Cancel",

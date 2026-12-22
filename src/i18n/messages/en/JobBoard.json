@@ -172,6 +172,7 @@
     "patrol": "Patrol: {title}",
     "declare": "Declare",
     "toReview": "{count, plural, one {# delivery to validate} other {# deliveries to validate}}",
+    "signIn": "Sign in to the app to see your contracts.",
     "loading": "Loading…",
     "error": "The Job Board cannot be reached.",
     "empty": "No contract in progress. Open the Job Board to take one.",

@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { BriefcaseBusiness, ExternalLink, X } from "lucide-react";
+import { useAuth } from "@/auth/auth-context";
+import { useWindowVisible } from "@/hooks/use-window-visible";
 import { useTransparentWindow } from "@/hooks/use-transparent-window";
 import { useOverlayMode } from "@/hooks/use-overlay-opacity";
 import { useOverlayLocked } from "@/hooks/use-overlay-lock";
@@ -43,9 +45,13 @@ export default function JobsOverlayPage() {
   const mode = useOverlayMode("jobs");
   const locked = useOverlayLocked("jobs");
 
+  // Read only while someone can see it, and has an account to read for.
+  const { user, loading } = useAuth();
+  const visible = useWindowVisible();
   const summary = useQuery({
-    queryKey: ["jobs-overlay"],
+    queryKey: ["jobs-overlay", user?.id ?? null],
     queryFn: () => getMyJobBoard(),
+    enabled: Boolean(user) && visible,
     refetchInterval: REFRESH_MS,
   });
 
@@ -152,7 +158,9 @@ export default function JobsOverlayPage() {
           </button>
         ) : null}
 
-        {summary.isLoading ? (
+        {!user && !loading ? (
+          <p className="text-xs text-nexus-muted">{t("overlay.signIn")}</p>
+        ) : summary.isPending ? (
           <p className="text-xs text-nexus-muted">{t("overlay.loading")}</p>
         ) : summary.error ? (
           <p className="text-xs text-red-300">{t("overlay.error")}</p>

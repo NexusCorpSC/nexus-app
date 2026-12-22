@@ -20,7 +20,7 @@
   "noResultsDescription": "Essayez un autre nom, une autre qualité ou un autre lieu.",
   "emptyTitle": "Inventaire vide",
   "emptyDescription": "Ajoutez une première ressource pour la retrouver depuis le bureau.",
-  "reservedInParcel": "{quantity} réservés dans un colis en attente",
+  "reservedInParcel": "{quantity} réservés (colis en attente ou commandes)",
   "inPackage": "{quantity} dans le colis",
   "packageAdd": "Ajouter au colis",
   "packageAllHint": "Laissez vide pour ajouter tout le lot.",

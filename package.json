@@ -1,7 +1,7 @@
 {
   "name": "nexus-app",
   "private": true,
-  "version": "0.68.0",
+  "version": "0.68.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,9 @@
     "tauri:build": "tauri build",
     "tauri:build:store": "tauri build --no-bundle && tauri bundle --config src-tauri/tauri.microsoftstore.conf.json",
     "i18n:types": "node scripts/i18n.mjs types",
-    "i18n:check": "node scripts/i18n.mjs check"
+    "i18n:check": "node scripts/i18n.mjs check",
+    "shared:check": "node scripts/shared.mjs check",
+    "shared:update": "node scripts/shared.mjs update"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.177",

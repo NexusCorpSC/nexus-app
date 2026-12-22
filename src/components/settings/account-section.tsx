@@ -42,6 +42,7 @@ export function AccountSection() {
 
         {user ? <ContribCard /> : null}
         {user ? <DisplayOrgCard /> : null}
+        {user ? <DataCard /> : null}
       </div>
     </section>
   );
@@ -96,6 +97,32 @@ function DisplayOrgCard() {
         )}
         {save.isError ? <SettingsError>{t("saveError")}</SettingsError> : null}
         <p className="text-xs leading-relaxed text-nexus-dim">{t("hint")}</p>
+      </div>
+    </Card>
+  );
+}
+
+/** Export and deletion live on the site, where the player confirms them. */
+function DataCard() {
+  const t = useTranslations("SettingsAccount.data");
+  return (
+    <Card>
+      <SettingsCardTitle>{t("title")}</SettingsCardTitle>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <p className="text-xs leading-relaxed text-nexus-dim">{t("hint")}</p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            void getApiBaseUrl()
+              .then((base) => openUrl(`${base}/settings#donnees`))
+              .catch((error) =>
+                console.error("cannot open the settings page", error),
+              )
+          }
+        >
+          {t("openSite")}
+        </Button>
       </div>
     </Card>
   );

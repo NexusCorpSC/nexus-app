@@ -85,6 +85,13 @@ const SQUAD_VISIBILITY_EVENT: &str = "squad://visibility";
 /// being hidden, and over a game this window is always out of focus.
 const PLAN_VISIBILITY_EVENT: &str = "plan://visibility";
 
+/// Tells one window it has just been put on screen, or taken off it.
+///
+/// A webview cannot work it out: hidden or merely behind the game, it looks the
+/// same from inside. The overlays that read the site at intervals stop while
+/// they are hidden (`src/hooks/use-window-visible.ts`).
+const WINDOW_VISIBILITY_EVENT: &str = "window://visibility";
+
 /// Carries every overlay's opacity to every window at once.
 ///
 /// Broadcast rather than sent to named windows: each overlay picks its own field
@@ -779,8 +786,20 @@ pub(crate) fn window(app: &AppHandle, label: &str) -> Result<WebviewWindow, Stri
 fn show_window(app: &AppHandle, label: &str) -> Result<(), String> {
     let window = window(app, label)?;
     window.show().map_err(|e| e.to_string())?;
+    announce_visibility(&window, true);
     window.set_focus().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Tells a window whether it is on screen. Not fatal: at worst it goes on
+/// reading the site as it did before.
+fn announce_visibility(window: &WebviewWindow, visible: bool) {
+    if let Err(error) = window.emit_to(window.label(), WINDOW_VISIBILITY_EVENT, visible) {
+        log(format!(
+            "cannot tell `{}` whether it is visible: {error}",
+            window.label()
+        ));
+    }
 }
 
 /// Brings an overlay up without activating it: the game keeps the keyboard
@@ -802,11 +821,13 @@ pub(crate) fn show_without_focus(app: &AppHandle, label: &str) -> Result<(), Str
         unsafe {
             let _ = ShowWindow(HWND(handle.0), SW_SHOWNOACTIVATE);
         }
-        Ok(())
     }
 
     #[cfg(not(windows))]
-    overlay.show().map_err(|e| e.to_string())
+    overlay.show().map_err(|e| e.to_string())?;
+
+    announce_visibility(&overlay, true);
+    Ok(())
 }
 
 fn hide_window(app: &AppHandle, label: &str) -> Result<(), String> {
@@ -835,6 +856,7 @@ fn hide(window: &WebviewWindow) -> Result<(), String> {
         }
     }
 
+    announce_visibility(window, false);
     Ok(())
 }
 

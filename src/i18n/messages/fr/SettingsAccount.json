@@ -25,5 +25,10 @@
     "siteHint": "Les plans dessinés et les nouveaux objets se proposent sur le site, avec votre historique et le classement.",
     "openSite": "Mes contributions sur le site",
     "loading": "Chargement…"
+  },
+  "data": {
+    "title": "Vos données",
+    "hint": "Téléchargez tout ce que Nexus garde sur vous, ou supprimez votre compte, depuis le site.",
+    "openSite": "Mes données sur le site"
   }
 }
