@@ -145,7 +145,7 @@ export async function readSheet(): Promise<CargoSheet | null> {
 async function write(sheet: CargoSheet | null): Promise<void> {
   await setStoredCargoSheet(sheet);
 
-  // Every window keeps its own copy, and the overlay is created at startup:
+  // Every window keeps its own copy, and the overlay is created once:
   // without this it would show the sheet as it was then, for as long as the
   // app runs.
   await emit(CARGO_EVENT);

@@ -8,7 +8,7 @@ const WINDOW_VISIBILITY_EVENT = "window://visibility";
 /**
  * Whether this window is on screen.
  *
- * Told by Rust: the overlays are created hidden at startup, and over a game
+ * Told by Rust: the overlays are created hidden, and over a game
  * they are always out of focus, so neither the focus nor `document.hidden`
  * says whether anyone can see them.
  */

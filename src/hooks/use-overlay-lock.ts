@@ -6,8 +6,8 @@ import { OVERLAY_LOCK_EVENT, readOverlayLocked } from "@/lib/overlay-lock";
  * Whether this overlay is locked — a picture the mouse goes through.
  *
  * Asked to Rust on mount, for the same reason as the opacity: the window is
- * created hidden at startup and Rust holds what is in force, so a lock set
- * before this tree mounted would otherwise go unshown.
+ * created hidden and Rust holds what is in force, so a lock set before this
+ * tree mounted would otherwise go unshown.
  */
 export function useOverlayLocked(label: string): boolean {
   const [locked, setLocked] = useState(false);

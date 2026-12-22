@@ -158,7 +158,7 @@ export function useShipTheme(): void {
 
 /**
  * Applies the theme the main window broadcasts. Every other window runs this:
- * the overlays are created hidden at startup, so the stored copy covers what
+ * the overlays are created hidden, at startup or when first opened, so the stored copy covers what
  * they would have missed before they listened.
  */
 export function useFollowTheme(): void {
