@@ -101,10 +101,22 @@ const PAGE_LOAD_LIMIT: Duration = Duration::from_secs(5);
 /// startup: the squad (the radial menu asks it), the NPS (« Marquer ma
 /// position »), the chat (its microphone shortcut), the search and the capture.
 pub(crate) fn show_window(app: &AppHandle, label: &str) -> Result<(), String> {
+    // Its page is still loading: the thread creating it shows it once it has.
+    // Shown from here too, it would flash, or come back after being closed.
+    if is_opening(app, label)? {
+        return Ok(());
+    }
+
     match app.get_webview_window(label) {
         Some(window) => bring_up(&window),
         None => open_new(app, label),
     }
+}
+
+fn is_opening(app: &AppHandle, label: &str) -> Result<bool, String> {
+    let state = app.state::<Opening>();
+    let opening = state.0.lock().map_err(|e| e.to_string())?;
+    Ok(opening.iter().any(|other| other == label))
 }
 
 fn bring_up(window: &WebviewWindow) -> Result<(), String> {

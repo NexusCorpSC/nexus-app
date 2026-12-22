@@ -1018,7 +1018,7 @@ export function formatShortcut(accelerator: string): string {
  * What the store held last time, and the cookie it stands for: opening it is a
  * trip to Rust, and every request asks for the cookie.
  */
-let openedSession: { stored: string; cookie: string | null } | null = null;
+let openedSession: { stored: string; cookie: string } | null = null;
 
 /**
  * The raw `Cookie` header value replayed on authenticated requests.
@@ -1036,6 +1036,8 @@ export async function getSessionCookie(): Promise<string | null> {
   if (openedSession?.stored === stored) return openedSession.cookie;
 
   const cookie = await invoke<string | null>("open_session", { stored });
+  // Not remembered when it fails: Windows may answer the next time.
+  if (cookie === null) return null;
   openedSession = { stored, cookie };
 
   if (cookie === stored) {

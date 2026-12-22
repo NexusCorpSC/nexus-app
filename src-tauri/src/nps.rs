@@ -16,12 +16,13 @@
 //! copies are looked at. Polled rather than hooked, on the clipboard's
 //! sequence number, which costs nothing to read.
 
-use std::sync::OnceLock;
+use std::collections::VecDeque;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use regex::Regex;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::clipboard;
 use crate::diagnostics::log;
@@ -59,6 +60,37 @@ pub struct Fix {
     /// coordinates alone do not. Empty for `/showlocation`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub zones: Vec<String>,
+}
+
+/// How many readings are kept: with the screen read every second, enough to
+/// find an earlier one that tells which way the player is going.
+const RECENT_LIMIT: usize = 120;
+
+/// The last readings, oldest first, for a window created after they were sent.
+#[derive(Default)]
+pub(crate) struct Recent(Mutex<VecDeque<Fix>>);
+
+/// Keeps a reading, and sends it to every window.
+pub(crate) fn publish(app: &AppHandle, fix: Fix) {
+    if let Ok(mut recent) = app.state::<Recent>().0.lock() {
+        if recent.len() == RECENT_LIMIT {
+            recent.pop_front();
+        }
+        recent.push_back(fix.clone());
+    }
+    if let Err(error) = app.emit(POSITION_EVENT, fix) {
+        log(format!("nps: cannot send the position: {error}"));
+    }
+}
+
+/// The readings a window has missed, oldest first. It judges their age itself.
+#[tauri::command]
+pub fn nps_recent_positions(recent: State<Recent>) -> Vec<Fix> {
+    recent
+        .0
+        .lock()
+        .map(|fixes| fixes.iter().cloned().collect())
+        .unwrap_or_default()
 }
 
 fn coordinates_pattern() -> &'static Regex {
@@ -123,8 +155,8 @@ pub(crate) fn install(app: &AppHandle) {
             };
 
             log(format!("nps: position read ({x:.0}, {y:.0}, {z:.0})"));
-            if let Err(error) = app.emit(
-                POSITION_EVENT,
+            publish(
+                &app,
                 Fix {
                     x,
                     y,
@@ -133,9 +165,7 @@ pub(crate) fn install(app: &AppHandle) {
                     source: "clipboard",
                     zones: Vec::new(),
                 },
-            ) {
-                log(format!("nps: cannot send the position: {error}"));
-            }
+            );
         }
     });
 }

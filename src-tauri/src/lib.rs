@@ -54,6 +54,7 @@ pub fn run() {
         // `opener` sends external links to the user's real browser.
         .plugin(tauri_plugin_opener::init())
         .manage(CaptureState::default())
+        .manage(nps::Recent::default())
         .manage(nps_screen::Tracking::default())
         .manage(radar_screen::Tracking::default())
         .manage(Shortcuts::default())
@@ -98,6 +99,7 @@ pub fn run() {
             voice_input_devices,
             voice_set_input_device,
             nps::nps_copy_command,
+            nps::nps_recent_positions,
             nps_screen::nps_screen_configure,
             nps_calibrate,
             radar_screen::radar_screen_configure,
