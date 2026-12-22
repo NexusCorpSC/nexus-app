@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { useQuery } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "use-intl";
 import { ArrowLeftRight, Compass, Orbit, X } from "lucide-react";
@@ -17,6 +16,7 @@ import { showOverlay } from "@/lib/windows";
 import { onQuantumPoint } from "@/lib/quantum-navigation";
 import { QuantumRoutePanel } from "@/components/quantum-route-panel";
 import { systemOfZones, type Fix } from "@/lib/nps";
+import { followPositions } from "@/lib/nps-positions";
 import {
   DEFAULT_HALO_BAND,
   DEFAULT_HALO_BANDS,
@@ -32,9 +32,6 @@ import {
   type HaloPoint,
 } from "@/lib/aaron-halo";
 import { cn } from "@/lib/utils";
-
-/** The NPS readings, which Rust sends to every window (`nps.rs`). */
-const POSITION_EVENT = "nps://position";
 
 /** Past this, a reading no longer says where one is. */
 const POSITION_MAX_AGE_MS = 10 * 60 * 1000;
@@ -142,16 +139,14 @@ export default function HaloOverlayPage() {
       .catch((error) => console.error("cannot read the halo route", error))
       .finally(() => alive && setLoaded(true));
 
-    const position = listen<Fix>(POSITION_EVENT, (event) =>
-      setFix(event.payload),
-    );
+    const stopPositions = followPositions(setFix);
     // « Y aller » depuis un marqueur : l'onglet du point.
     const point = onQuantumPoint(() => setTab("point"));
     const timer = window.setInterval(() => setNow(Date.now()), TICK_MS);
     return () => {
       alive = false;
       window.clearInterval(timer);
-      void position.then((stop) => stop()).catch(() => {});
+      stopPositions();
       void point.then((stop) => stop()).catch(() => {});
     };
   }, []);

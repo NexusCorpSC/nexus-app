@@ -144,6 +144,12 @@ body {
   overflow: hidden;
 }
 
+/* An overlay whose page is still loading: nothing at all over the game rather
+   than an opaque rectangle. `useTransparentWindow` takes over from there. */
+:root[data-window="overlay"]:has(#root:empty) body {
+  background-color: transparent;
+}
+
 /* Desktop chrome: no text selection on shell UI, no rubber-band scrolling. */
 button,
 a,

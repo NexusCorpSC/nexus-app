@@ -10,8 +10,8 @@ export { getPinnedMap as readPinnedMap };
 /**
  * Désigne le lieu dont l'overlay Carte montre le plan.
  *
- * Comme la feuille de fret : chaque fenêtre garde sa copie, et l'overlay est
- * créé au démarrage. Sans cet événement il montrerait ce qui était épinglé à ce
+ * Comme la feuille de fret : chaque fenêtre garde sa copie, et l'overlay
+ * n'est créé qu'une fois. Sans cet événement il montrerait ce qui était épinglé à ce
  * moment-là, et cela pour toute la durée de la session.
  */
 export async function pinMap(slug: string | null): Promise<void> {

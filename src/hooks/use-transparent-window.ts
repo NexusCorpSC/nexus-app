@@ -1,14 +1,17 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 /**
  * Clears the opaque background painted by the global stylesheet, for the
  * frameless transparent windows (overlay, capture).
  *
+ * Before the first paint: a window created on demand is already on screen when
+ * its page renders, and would flash the opaque background over the game.
+ *
  * Both elements are restored on unmount: leaving either transparent would
  * follow the window if it ever rendered another route.
  */
 export function useTransparentWindow() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const { body } = document;
 

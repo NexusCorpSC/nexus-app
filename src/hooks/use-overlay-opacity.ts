@@ -13,7 +13,7 @@ import {
  * Which mode this overlay is drawing in.
  *
  * Asked to Rust on mount rather than read from the store: Rust holds what is in
- * force, and these windows are created hidden at startup, so their React trees
+ * force, and these windows are created hidden, so their React trees
  * run long before anyone opens them — the event alone would leave them showing
  * the default until the first change.
  *

@@ -542,7 +542,7 @@ pas : la session décide simplement lequel s'applique, et le cache React Query
 est indexé là-dessus pour qu'une connexion échange les notes affichées.
 
 **Chaque fenêtre a sa propre copie du contexte d'authentification**, et les
-superpositions sont créées au démarrage : celle du bloc-notes garderait donc
+superpositions restent ouvertes, cachées : celle du bloc-notes garderait donc
 indéfiniment la session vue à ce moment-là — aucune — et continuerait d'afficher
 le bloc-notes local à quelqu'un qui vient de se connecter. Une connexion ou une
 déconnexion est donc diffusée à toutes les fenêtres (`auth://session-changed`),

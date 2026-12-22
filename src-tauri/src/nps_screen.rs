@@ -24,7 +24,7 @@ use crate::capture::Selection;
 use crate::diagnostics::log;
 use crate::nps::NPS_WINDOW;
 #[cfg(windows)]
-use crate::nps::{now_ms, watched, Fix, POSITION_EVENT};
+use crate::nps::{now_ms, publish, watched, Fix};
 
 /// Carries a [`Status`] to the windows, each time it changes.
 const STATUS_EVENT: &str = "nps://screen-status";
@@ -428,9 +428,7 @@ pub(crate) fn install(app: &AppHandle) {
                 let status = match read_once(region).await {
                     Ok(Some(fix)) => {
                         if motion.accept((fix.x, fix.y, fix.z), fix.at) {
-                            if let Err(error) = app.emit(POSITION_EVENT, fix) {
-                                log(format!("nps: cannot send the position: {error}"));
-                            }
+                            publish(&app, fix);
                         }
                         Status::Reading
                     }

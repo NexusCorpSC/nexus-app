@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
 import { useQuery } from "@tanstack/react-query";
 import { getNpsData } from "@/lib/api/nps";
 import {
@@ -15,6 +14,7 @@ import {
   toBodyFrame,
   type Fix,
 } from "@/lib/nps";
+import { followPositions } from "@/lib/nps-positions";
 import {
   geoOfPoint,
   groundDistance,
@@ -22,9 +22,6 @@ import {
   type LatLon,
 } from "@/lib/planet-map-geometry";
 import type { PlacePosition } from "@/types/nexus";
-
-/** Les relevés du NPS, que Rust envoie à toutes les fenêtres (`nps.rs`). */
-const POSITION_EVENT = "nps://position";
 
 /** Au-delà, un relevé ne dit plus où l'on est. */
 const LIVE_MAX_AGE_MS = 10 * 60 * 1000;
@@ -56,19 +53,17 @@ export function usePlanetLive(slug: string, radius: number): PlanetLive {
   const [expired, setExpired] = useState(0);
   const nps = useQuery({ queryKey: ["nps"], queryFn: getNpsData });
 
-  useEffect(() => {
-    const pending = listen<Fix>(POSITION_EVENT, (event) => {
-      const reading = event.payload;
-      setFixes((last) =>
-        [...last, reading]
-          .filter((one) => reading.at - one.at <= MAX_TRAVEL_AGE_MS)
-          .slice(-MAX_HISTORY),
-      );
-    });
-    return () => {
-      void pending.then((stop) => stop()).catch(() => {});
-    };
-  }, []);
+  useEffect(
+    () =>
+      followPositions((reading) =>
+        setFixes((last) =>
+          [...last, reading]
+            .filter((one) => reading.at - one.at <= MAX_TRAVEL_AGE_MS)
+            .slice(-MAX_HISTORY),
+        ),
+      ),
+    [],
+  );
 
   useEffect(() => {
     let alive = true;

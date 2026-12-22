@@ -1,6 +1,6 @@
 [package]
 name = "nexus-app"
-version = "0.68.1"
+version = "0.68.2"
 description = "Desktop client for Nexus Tools"
 authors = ["Nexus Corp"]
 edition = "2021"
@@ -74,6 +74,8 @@ windows = { version = "0.62.2", features = [
     "Storage_Streams",
     # Raw input, so the shortcuts are seen while a game holds the keyboard.
     "Win32_Foundation",
+    # The session cookie, encrypted by Windows (`src/session.rs`).
+    "Win32_Security_Cryptography",
     # `WNDCLASSW` names GDI handles, so the message-only window needs this too.
     "Win32_Graphics_Gdi",
     # The clipboard, for the NPS (`src/clipboard.rs`).

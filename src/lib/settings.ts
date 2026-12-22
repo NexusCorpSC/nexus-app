@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { load, type Store } from "@tauri-apps/plugin-store";
 import {
   DEFAULT_NOTIFICATION_CORNER,
@@ -705,7 +706,7 @@ export async function setStoredCargoSheet(sheet: unknown): Promise<void> {
 /**
  * The place whose map the Carte overlay shows, kept as a slug.
  *
- * Stored rather than held in memory because the overlay is created at startup
+ * Stored rather than held in memory because the overlay is created once
  * and outlives any navigation: closing it and reopening it mid-drop should show
  * the same map, not an empty window.
  */
@@ -1014,21 +1015,59 @@ export function formatShortcut(accelerator: string): string {
 }
 
 /**
+ * What the store held last time, and the cookie it stands for: opening it is a
+ * trip to Rust, and every request asks for the cookie.
+ */
+let openedSession: { stored: string; cookie: string } | null = null;
+
+/**
  * The raw `Cookie` header value replayed on authenticated requests.
  * Captured from `Set-Cookie` when signing in, so we never have to guess
  * better-auth's cookie name (it is prefixed with `__Secure-` over HTTPS).
+ *
+ * The store only holds it encrypted for the Windows account
+ * (`src-tauri/src/session.rs`). One written by an older version, in clear, is
+ * encrypted the first time it is read.
  */
 export async function getSessionCookie(): Promise<string | null> {
   const store = await getStore();
-  return (await store.get<string>(KEY_SESSION_COOKIE)) ?? null;
+  const stored = await store.get<string>(KEY_SESSION_COOKIE);
+  if (!stored) return null;
+  if (openedSession?.stored === stored) return openedSession.cookie;
+
+  const cookie = await invoke<string | null>("open_session", { stored });
+  // Not remembered when it fails: Windows may answer the next time.
+  if (cookie === null) return null;
+  openedSession = { stored, cookie };
+
+  if (cookie === stored) {
+    const sealed = await sealSession(cookie);
+    // Left alone if a sign-in or a sign-out went by in the meantime.
+    if ((await store.get<string>(KEY_SESSION_COOKIE)) === stored) {
+      await store.set(KEY_SESSION_COOKIE, sealed);
+    }
+  }
+  return cookie;
 }
 
 export async function setSessionCookie(cookie: string | null): Promise<void> {
   const store = await getStore();
   if (cookie) {
-    await store.set(KEY_SESSION_COOKIE, cookie);
+    const sealed = await sealSession(cookie);
+    openedSession = { stored: sealed, cookie };
+    await store.set(KEY_SESSION_COOKIE, sealed);
   } else {
     await store.delete(KEY_SESSION_COOKIE);
+  }
+}
+
+/** In clear rather than not at all: the player must still be able to sign in. */
+async function sealSession(cookie: string): Promise<string> {
+  try {
+    return await invoke<string>("seal_session", { cookie });
+  } catch (error) {
+    console.error("cannot encrypt the session", error);
+    return cookie;
   }
 }
 

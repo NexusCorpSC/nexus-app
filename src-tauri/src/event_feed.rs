@@ -35,6 +35,7 @@ use tauri_plugin_store::StoreExt;
 use tokio::sync::watch;
 
 use crate::diagnostics::log;
+use crate::session;
 use crate::{MAIN_WINDOW, NOTES_WINDOW, PLAN_WINDOW, SQUAD_WINDOW};
 
 /// Carries a `SquadView` to the squad overlay, tagged with the squad it was
@@ -283,7 +284,7 @@ fn read_target(app: &AppHandle) -> (String, Option<String>) {
 
     let cookie = store
         .get(KEY_SESSION_COOKIE)
-        .and_then(|value| value.as_str().map(str::to_string))
+        .and_then(|value| value.as_str().and_then(session::open))
         .filter(|cookie| !cookie.is_empty());
 
     (base_url, cookie)

@@ -30,9 +30,9 @@ import {
  * makes that gap impossible; `RETRIES` covers the window while the insert
  * lands, and then gives up rather than holding the phase back for ever.
  *
- * Nothing is pulled while the window is hidden. It is created at startup and
- * its React tree runs long before anybody asks to see it — and losing focus is
- * not the same as being hidden, which over a game is the normal state.
+ * Nothing is pulled while the window is hidden. Created on its first opening,
+ * it stays there once closed, its React tree still running — and losing focus
+ * is not the same as being hidden, which over a game is the normal state.
  *
  * **Which squad is the stream's to say, not this window's.** There is one
  * stream for the whole app and one squad it is opened for; this window has no
@@ -139,18 +139,20 @@ export function usePlan(
     let dropped = false;
     let stop: (() => void) | undefined;
 
-    void invoke<boolean>("is_plan_overlay_visible")
+    void listen<boolean>(PLAN_VISIBILITY_EVENT, (event) => {
+      if (!dropped) setVisible(event.payload);
+    })
+      .then((unlisten) => {
+        if (dropped) unlisten();
+        else stop = unlisten;
+        // Asked once listening: the window is created when it is first opened,
+        // and shown while this page is still loading.
+        return invoke<boolean>("is_plan_overlay_visible");
+      })
       .then((shown) => {
         if (!dropped) setVisible(shown);
       })
       .catch(() => undefined);
-
-    void listen<boolean>(PLAN_VISIBILITY_EVENT, (event) => {
-      if (!dropped) setVisible(event.payload);
-    }).then((unlisten) => {
-      if (dropped) unlisten();
-      else stop = unlisten;
-    });
 
     return () => {
       dropped = true;
