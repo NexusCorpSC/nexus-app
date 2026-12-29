@@ -97,9 +97,13 @@ export function GameActions({ connection }: { connection: Connection }) {
       setOutcome({
         action: action.name,
         ok: status === "ok",
-        text: status
-          ? t(`triggerStatus.${status}`)
-          : result.message || t("triggerStatus.failed"),
+        text: [
+          t(`triggerStatus.${status ?? "failed"}`),
+          // The game's own reason, in English.
+          status === "ok" ? "" : result.message,
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     } catch (cause) {
       const code = telemetryErrorCode(cause);
@@ -157,7 +161,9 @@ export function GameActions({ connection }: { connection: Connection }) {
         </p>
       ) : null}
       {groups.length === 0 ? (
-        <EmptyState title={t("actions.none")} />
+        <EmptyState
+          title={actions.length === 0 ? t("actions.off") : t("actions.none")}
+        />
       ) : (
         groups.map(([category, list]) => (
           <Card key={category} className="p-3">

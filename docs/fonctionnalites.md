@@ -40,47 +40,68 @@ fichier tenu ainsi.
 
 ## Télémétrie du jeu
 
-Star Citizen (depuis la 5.0) ouvre un service gRPC local quand l'attribut
-`GameTelemetryEnabled` vaut `1` dans
-`StarCitizen\<LIVE|PTU>\user\client\0\Profiles\default\attributes.xml` :
-HTTP/2 sans TLS, sur `127.0.0.1:2942` par défaut. Le port réel est lu dans
-`Game.log` (ligne `GameTelemetryService: 127.0.0.1:<port>`), par le suivi du
-journal ou, au démarrage, dans les premiers Mo du fichier. Seule l'adresse de
-bouclage est acceptée ; l'option du jeu qui l'ouvrirait sur le réseau
-(`LocalServicesExternal`) n'est jamais touchée.
+Star Citizen 5.0 ouvre un service gRPC local, documenté par RSI :
+<https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/>. HTTP/2
+sans TLS, sur `127.0.0.1:2942` par défaut. Le port réel est lu dans `Game.log`
+(ligne `GameTelemetryService: 127.0.0.1:<port>`), par le suivi du journal ou,
+au démarrage, dans les premiers Mo du fichier. Seule l'adresse de bouclage est
+acceptée : le service n'est pas chiffré.
 
-L'attribut ne suffit pas : le jeu n'ouvre le service que si la variable
-d'environnement utilisateur `GRPC_CLIENT_SERVER_ENABLED` vaut `1`. Sans elle,
-aucune ligne `GameTelemetryService` n'apparaît dans `Game.log` et rien
-n'écoute sur le port. La carte des réglages la lit dans `HKCU\Environment`
-(`reg query`, pour voir une valeur posée après le démarrage de l'app) et la
-pose au clic avec `setx` (`telemetry_enable_env`). Le jeu l'hérite du RSI
-Launcher, qui ne lit l'environnement qu'à son démarrage : il faut le quitter
-complètement puis le relancer. À la main, dans PowerShell :
-`[Environment]::SetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','1','User')`.
+**Activation.** Le joueur l'active lui-même dans le jeu, l'app n'écrit dans
+aucun fichier du jeu : **Options › Comms, FOIP, VR & Head Tracking**, **Game
+Telemetry** sur Oui, et **Game Telemetry Actions** sur Oui pour déclencher des
+actions. Le service démarre aussitôt. `user.cfg` fait la même chose
+(`server.game.telemetry.enabled = 1`, `server.game.telemetry.passphrase`,
+`server.game.telemetry.trigger.actions.enabled = 1`). Les versions de l'app
+avant 0.69.0 écrivaient `GameTelemetryEnabled` dans `attributes.xml` et posaient
+la variable `GRPC_CLIENT_SERVER_ENABLED`, que la documentation ne mentionne pas.
+Pour retirer la variable, dans PowerShell :
+`[Environment]::SetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED',$null,'User')`.
 
-Le schéma (`sc.game.telemetry.v1`) est dans `src-tauri/proto/`, reconstruit
-d'après les descripteurs intégrés à `StarCitizen.exe` (PTU 5.0, build
-13248297) ; les numéros de champs sont ceux du jeu. `build.rs` le compile avec
-`protox` et `tonic-prost-build` : pas de `protoc` à installer.
+**Phrase secrète.** Chaque appel porte `authorization: Bearer <phrase>`. Le
+joueur la copie depuis les options du jeu et la colle dans **Paramètres › Jeu**.
+Rust la range chiffrée (DPAPI, `src-tauri/src/session.rs`, clé
+`telemetryPassphrase`) et ne la rend jamais aux fenêtres, qui savent seulement
+s'il y en a une. Refusée (`UNAUTHENTICATED`), elle n'est plus essayée avant que
+le joueur en donne une autre ou que `Game.log` annonce un nouveau service : le
+jeu bride tous les appels après plusieurs mauvaises phrases.
 
-`src-tauri/src/telemetry.rs` tient le flux `TelemetryStream` (environ 20 trames
-par seconde, seulement avec un personnage en jeu) :
+Le schéma (`sc.game.telemetry.v1`) est celui du SDK officiel, copié tel quel
+dans `src-tauri/proto/` avec sa licence ; `src-tauri/proto/README.md` dit de
+quelle version il vient et comment le mettre à jour. RSI ne garantit pas la
+compatibilité entre deux versions du jeu. `build.rs` le compile avec `protox` et
+`tonic-prost-build` : pas de `protoc` à installer.
+
+`src-tauri/src/telemetry.rs` tient le flux `TelemetryStream` (20 trames par
+seconde par défaut) :
 
 - connexion au démarrage de la fenêtre principale (`telemetry_sync`, réglage
   `telemetryEnabled`, activé par défaut), puis nouvel essai toutes les 2 à 15 s
-  tant que rien ne répond ; un flux muet 60 s est rouvert ;
-- chaque partie d'une trame (personnage, vaisseau, armes) est gardée avec son
-  heure : le frontend considère une partie de plus de 3 s comme absente
-  (`fresh` dans `src/lib/telemetry.ts`), le vaisseau disparaît donc quand on
-  quitte son siège ;
+  tant que rien ne répond, ou dès que `Game.log` annonce le service.
+  `ListTriggerableActions` est appelé en premier : il dit si la phrase est
+  bonne, alors qu'un flux peut rester muet au menu ;
+- le jeu n'envoie que les parties qui s'appliquent : une partie absente d'une
+  nouvelle trame (vaisseau, personnage…) est effacée. Une trame au même numéro
+  que la précédente vient d'un jeu figé : elle est ignorée, et le frontend
+  considère une partie de plus de 3 s comme absente (`fresh` dans
+  `src/lib/telemetry.ts`) ;
+- le contrat suivi n'arrive qu'une fois par révision : il est gardé jusqu'à la
+  suivante (`Snapshot::absorb`) ;
 - les fenêtres reçoivent l'état au plus 4 fois par seconde
   (`telemetry://frame`), chaque événement du jeu (mort, réapparition, à terre,
   siège) dès qu'il arrive (`telemetry://event`), et les changements de
-  connexion (`telemetry://status`) ;
-- rien n'est envoyé au serveur, sauf ce que Nexus Chat lit à la demande.
+  connexion (`telemetry://status`).
 
-Aucune position dans ce flux : le NPS reste sur `/showlocation` et
+La page **Télémétrie** montre aussi le lieu et sa juridiction, le CrimeStat, le
+contrat suivi, le saut quantique, et les performances si **Game Telemetry Debug
+Info** est sur Oui.
+
+La licence du SDK demande de garder la télémétrie sur l'appareil du joueur. Deux
+choses en sortent : l'état que Nexus Chat lit à la demande (`describeForChat`) et
+la ligne « éliminé » de l'escouade. Les données ajoutées par la 5.0 (lieu,
+contrat, CrimeStat…) n'y sont pas.
+
+Le lieu est un nom, sans coordonnées : le NPS reste sur `/showlocation` et
 `r_displayInfo`.
 
 **Actions.** `ListTriggerableActions` donne la liste des actions déclenchables
@@ -110,13 +131,6 @@ envoi périodique. Le jeu n'envoie rien quand un joueur à terre est relevé :
 repasser actif reste un clic. Réglage `squadAutoDown` (activé par défaut),
 dans la carte Télémétrie de **Paramètres › Jeu**.
 
-**Activation.** **Paramètres › Jeu** liste les versions du jeu à côté du
-dossier du `Game.log` (`LIVE`, `PTU`…) et l'état de l'attribut dans chacune.
-**Activer** refuse tant que `StarCitizen.exe` tourne (le jeu réécrit le fichier
-en quittant), copie `attributes.xml` en `attributes.xml.nexus-<horodatage>.bak`,
-puis ajoute l'attribut (ou le passe à `1`). Un fichier qui n'a pas la forme
-attendue n'est pas modifié.
-
 **Nexus Chat.** Dans l'app, le chat a trois outils de plus : `game_status`,
 `game_list_actions` et `game_trigger_action`. Le site les déclare sans les
 exécuter (`lib/chat/game-tools.ts` dans nexus-tools, seulement quand la
@@ -130,8 +144,8 @@ refusée ou passe par une carte de confirmation dans la conversation, active
 seulement dans le dernier message. Une action faite compte comme une écriture
 confirmée : « Réessayer » ne la rejoue pas.
 
-Le flux n'a pas de délai de silence (le jeu se tait au menu) : un jeu figé est
-détecté par les pings HTTP/2 (toutes les 20 s, 10 s pour répondre).
+Le flux n'a pas de délai de silence : un lien mort est détecté par les sondes
+TCP (10 s de silence), un jeu figé par le numéro de ses trames.
 
 ## NPS (Nexus Positioning System)
 

@@ -4,6 +4,8 @@ import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { useTelemetry } from "@/hooks/use-telemetry";
 import {
   TelemetryBadge,
+  TelemetryContract,
+  TelemetryDebug,
   TelemetryEvents,
   TelemetryPanel,
 } from "@/components/telemetry/telemetry-panel";
@@ -22,14 +24,22 @@ export default function TelemetryPage() {
       <PageHeader
         title={t("title")}
         description={t("description")}
-        actions={<TelemetryBadge telemetry={telemetry} />}
+        actions={
+          <span className="shrink-0 whitespace-nowrap">
+            <TelemetryBadge telemetry={telemetry} />
+          </span>
+        }
       />
 
       {telemetry.connection !== "connected" ? (
         <Card className="p-4 text-[13px] text-nexus-muted">
           {telemetry.connection === "disabled"
             ? t("help.disabled")
-            : t("help.waiting", { port: telemetry.port })}{" "}
+            : telemetry.connection === "needs-passphrase"
+              ? t("help.needsPassphrase")
+              : telemetry.connection === "unauthorized"
+                ? t("help.unauthorized")
+                : t("help.waiting", { port: telemetry.port })}{" "}
           <Link
             to="/settings?section=game"
             className="text-nexus-accent hover:underline"
@@ -42,6 +52,10 @@ export default function TelemetryPage() {
       <Card className="p-4">
         <TelemetryPanel telemetry={telemetry} />
       </Card>
+
+      <TelemetryContract telemetry={telemetry} />
+
+      <TelemetryDebug telemetry={telemetry} />
 
       <TelemetryEvents telemetry={telemetry} />
 

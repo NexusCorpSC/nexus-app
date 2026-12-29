@@ -110,12 +110,13 @@ fn blueprint_pattern() -> &'static Regex {
     })
 }
 
-/// `… GameTelemetryService: 127.0.0.1:2942 …`. Only the loopback address:
+/// `… GameTelemetryService: 127.0.0.1:2942 …`, or, on later builds,
+/// `… [sc.game.telemetry.v1.GameTelemetryService]: 127.0.0.1:2942 …`. Only the loopback address:
 /// a service opened to the network is not one the app should talk to.
 fn telemetry_pattern() -> &'static Regex {
     static PATTERN: OnceLock<Regex> = OnceLock::new();
     PATTERN.get_or_init(|| {
-        Regex::new(r"GameTelemetryService:\s*127\.0\.0\.1:(\d{1,5})\b")
+        Regex::new(r"GameTelemetryService\]?:\s*127\.0\.0\.1:(\d{1,5})\b")
             .expect("the telemetry pattern compiles")
     })
 }
@@ -386,7 +387,7 @@ fn lock(app: &AppHandle) -> Result<MutexGuard<'_, WatcherState>, String> {
 }
 
 /// The folder of the game build the log is read from (`LIVE` unless told
-/// otherwise): the telemetry module finds `attributes.xml` from it.
+/// otherwise): the telemetry module finds `Game.log` from it.
 pub(crate) fn game_dir(app: &AppHandle) -> PathBuf {
     read_config(app)
         .path
@@ -587,6 +588,10 @@ mod tests {
     fn parses_the_telemetry_port() {
         assert_eq!(
             parse_line("<2026-11-21T12:00:00.000Z> [Notice] GameTelemetryService: 127.0.0.1:2942 [Team_Network]"),
+            Some(LogEvent::TelemetryService { port: 2942 })
+        );
+        assert_eq!(
+            parse_line("[sc.game.telemetry.v1.GameTelemetryService]: 127.0.0.1:2942 [Insecure]"),
             Some(LogEvent::TelemetryService { port: 2942 })
         );
         assert_eq!(parse_line("GameTelemetryService: 0.0.0.0:2942"), None);

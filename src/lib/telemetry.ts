@@ -3,8 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 /**
  * The game's telemetry, held from Rust (`src-tauri/src/telemetry.rs`): the
  * state of the player and of their vehicle, streamed by Star Citizen on
- * 127.0.0.1 once `GameTelemetryEnabled` is set in its `attributes.xml`, and the
- * actions the game lets a client trigger.
+ * 127.0.0.1 once Game Telemetry is on in its options, and the actions the game
+ * lets a client trigger. The fields are described in RSI's reference:
+ * https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/api/
  *
  * Nothing of it leaves this computer, except what the player asks Nexus Chat
  * (`src/lib/chat-game-tools.ts`).
@@ -20,10 +21,18 @@ export const TELEMETRY_STATUS_EVENT = "telemetry://status";
 /** A part of the state older than this is no longer the game's. */
 export const STALE_AFTER_MS = 3_000;
 
-export type Connection = "disabled" | "waiting" | "connected";
+/** Mirrors `Connection` in `src-tauri/src/telemetry.rs`. */
+export type Connection =
+  | "disabled"
+  | "needs-passphrase"
+  | "waiting"
+  | "unauthorized"
+  | "connected";
 
 export type Gauge = { current: number; max: number };
 export type Availability = { enabled: boolean; active: boolean };
+
+export type LocationName = { id: string; displayName: string };
 
 /** Mirrors `ActorFrame` in `src-tauri/proto/sc/game/telemetry/v1/types.proto`. */
 export type ActorFrame = {
@@ -43,6 +52,15 @@ export type ActorFrame = {
     crewRole: number;
     seatName: string;
     uecBalance: number;
+    operatorMode: number | null;
+    location: {
+      /** Outermost first: system, planet, moon, then the place. */
+      hierarchy: LocationName[];
+      jurisdiction: LocationName | null;
+      armisticeZone: boolean;
+    } | null;
+    /** 0 when there is none. */
+    crimeStat: number;
   } | null;
   environment: {
     externalTemperature: number;
@@ -75,7 +93,8 @@ export type VehicleState = {
     instruments: {
       speed: number;
       hydrogenFuel: number;
-      quantumFuel: number;
+      /** `null` without a quantum tank. */
+      quantumFuel: number | null;
       gMeter: Gauge | null;
       boost: {
         engaged: boolean;
@@ -83,7 +102,8 @@ export type VehicleState = {
         reserves: number;
         critical: boolean;
       } | null;
-      altitude: number;
+      /** `null` away from a planet. */
+      altitude: number | null;
       radarAltitude: number;
       verticalSpeedIndicator: number;
       atmosphericDensity: number;
@@ -92,8 +112,40 @@ export type VehicleState = {
   } | null;
   power: Record<string, boolean> | null;
   shields: { level: number; faces: number[] } | null;
-  health: number;
+  health: number | null;
   masterMode: { mode: number; spooled: boolean } | null;
+  quantumTravel: {
+    state: number;
+    spoolRatio: number;
+    calibrationRatio: number;
+    destination: LocationName | null;
+    etaSeconds: number | null;
+    remainingDistanceM: number | null;
+  } | null;
+};
+
+export type GameFrame = {
+  state: number;
+  menuOpen: boolean;
+  gameMode: string;
+  /** Only with Game Telemetry Debug Info on in the game. */
+  debug: {
+    fps: number;
+    network: { pingMs: number; packetLossPercent: number } | null;
+    server: { fps: number } | null;
+    shardId: string | null;
+    shardName: string | null;
+  } | null;
+};
+
+/** The contract the player tracks, as the HUD shows it. */
+export type ContractDetails = {
+  title: string;
+  giverName: string;
+  currentObjective: { text: string } | null;
+  objectivesCompleted: number;
+  objectivesTotal: number;
+  endsAtUnixMs: number | null;
 };
 
 export type WeaponsFrame = {
@@ -114,22 +166,27 @@ export type GameEvent = { kind: number; receivedAt: number };
 
 /** Mirrors `Snapshot` in `src-tauri/src/telemetry.rs`. */
 export type Snapshot = {
+  game: Stamped<GameFrame> | null;
   actor: Stamped<ActorFrame> | null;
   vehicle: Stamped<VehicleState> | null;
   weapons: Stamped<WeaponsFrame> | null;
+  contract: ContractDetails | null;
   events: GameEvent[];
 };
 
 export type TelemetryStatus = {
   connection: Connection;
   port: number;
+  hasPassphrase: boolean;
   snapshot: Snapshot;
 };
 
 export const EMPTY_SNAPSHOT: Snapshot = {
+  game: null,
   actor: null,
   vehicle: null,
   weapons: null,
+  contract: null,
   events: [],
 };
 
@@ -167,6 +224,32 @@ export const MASTER_MODE = {
   1: "navigation",
   2: "scm",
   3: "stealth",
+} as const satisfies Record<number, string>;
+
+export const OPERATOR_MODE = {
+  2: "flight",
+  3: "combat",
+  4: "turret",
+  5: "missile",
+  6: "scanning",
+  7: "mining",
+  8: "quantum",
+  9: "refuel",
+  11: "salvage",
+} as const satisfies Record<number, string>;
+
+export const QUANTUM_TRAVEL = {
+  1: "off",
+  2: "idle",
+  3: "aligning",
+  4: "traveling",
+  5: "cooldown",
+} as const satisfies Record<number, string>;
+
+export const GAME_STATE = {
+  1: "frontEnd",
+  2: "loading",
+  3: "inGame",
 } as const satisfies Record<number, string>;
 
 export const GAME_EVENT = {
@@ -226,16 +309,12 @@ export function share(gauge: Gauge | null | undefined): number | null {
   return Math.min(1, Math.max(0, gauge.current / gauge.max));
 }
 
-/**
- * A level (fuel, hull, shields) as a share, 0 to 1. The game sends a fraction; a value
- * above 1 is taken as a percentage, in case a patch changes the unit.
- */
+/** A level (fuel, hull, shields), which the game gives from 0 to 1. */
 export function levelShare(value: number | null | undefined): number | null {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return null;
   }
-  const fraction = value > 1 ? value / 100 : value;
-  return Math.min(1, Math.max(0, fraction));
+  return Math.min(1, Math.max(0, value));
 }
 
 /* ------------------------------------------------------------------ */
@@ -340,38 +419,20 @@ export function triggerGameAction(
   });
 }
 
-/** Mirrors `Activation` in `src-tauri/src/telemetry.rs`. */
-export type Activation = {
-  gameRunning: boolean;
-  /** Whether `GRPC_CLIENT_SERVER_ENABLED` is `1` for the user. */
-  envEnabled: boolean;
-  builds: { name: string; attributesPath: string; enabled: boolean }[];
-};
-
-export function getTelemetryActivation(): Promise<Activation> {
-  return invoke("telemetry_activation");
-}
-
-/** Sets `GameTelemetryEnabled` for `build` (`LIVE`, `PTU`…), game closed. */
-export function enableTelemetryInGame(build: string): Promise<Activation> {
-  return invoke("telemetry_enable_in_game", { build });
-}
-
 /**
- * Sets the user environment variable `GRPC_CLIENT_SERVER_ENABLED` to `1`,
- * which the game needs as well. The RSI Launcher must be restarted after.
+ * Stores the passphrase of the game's options, encrypted, and connects with
+ * it. Empty: forgets it. It is never read back.
  */
-export function enableTelemetryEnv(): Promise<Activation> {
-  return invoke("telemetry_enable_env");
+export function setTelemetryPassphrase(passphrase: string): Promise<void> {
+  return invoke("telemetry_set_passphrase", { passphrase });
 }
 
 /** The error codes Rust returns, as their key in `Telemetry.errors`. */
 export const TELEMETRY_ERRORS = [
   "notConnected",
   "confirmationRequired",
-  "gameRunning",
-  "buildNotFound",
-  "unexpectedFile",
+  "passphraseInvalid",
+  "actionRefused",
 ] as const;
 
 export type TelemetryError = (typeof TELEMETRY_ERRORS)[number];
@@ -399,7 +460,9 @@ function percent(value: number | null) {
 
 /**
  * The state as Nexus Chat reads it: names rather than numbers, shares in
- * percent, and only what is current. Units are the game's (metres, m/s,
+ * percent, and only what is current. It leaves this computer: RSI's terms want
+ * telemetry kept on it, so what the game added since (location, contract,
+ * CrimeStat…) is not in here. Units are the game's (metres, m/s,
  * degrees Celsius).
  */
 export function describeForChat(

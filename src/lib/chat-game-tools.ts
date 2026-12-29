@@ -137,8 +137,10 @@ function failure(cause: unknown): GameToolResult {
     kind: "error",
     errorText:
       code === "notConnected"
-        ? "The game's telemetry is not connected: Star Citizen is closed, or GameTelemetryEnabled is not set (Nexus App settings, Game section)."
-        : (code ?? String(cause)),
+        ? "The game's telemetry is not connected: Star Citizen is closed, Game Telemetry is off in its options, or its passphrase is missing or outdated in Nexus App (Settings, Game section)."
+        : code === "actionRefused"
+          ? "The game refused the call: Game Telemetry Actions may be off in its options (Comms, FOIP, VR & Head Tracking)."
+          : (code ?? String(cause)),
   };
 }
 
