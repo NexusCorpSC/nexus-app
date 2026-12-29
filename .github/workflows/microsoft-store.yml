@@ -66,6 +66,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          # The build is fine when the start-up check is what failed.
+          cache-on-failure: true
 
       - name: Install dependencies
         run: npm ci
@@ -78,9 +80,21 @@ jobs:
       - name: Build the Store package
         run: npm run tauri:build:store
 
+      # The only copy for pull request and manual runs, which have no release.
+      - name: Upload the Store package
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexus-app-microsoft-store
+          path: src-tauri/target/release/bundle/msix/*.msix
+          if-no-files-found: error
+          retention-days: 90
+
       # The binary runs in conditions of its own once packaged: a read-only
       # folder, redirected application data, no updater.
+      # Windows PowerShell rather than pwsh, which its package and certificate
+      # commands are not made for.
       - name: Install the package and start the app
+        shell: powershell
         run: ./scripts/msix-smoke.ps1
 
       - name: Upload the screenshot
@@ -91,15 +105,6 @@ jobs:
           path: src-tauri/target/release/bundle/msix/smoke/screen.png
           if-no-files-found: ignore
           retention-days: 14
-
-      # The only copy for pull request and manual runs, which have no release.
-      - name: Upload the Store package
-        uses: actions/upload-artifact@v7
-        with:
-          name: nexus-app-microsoft-store
-          path: src-tauri/target/release/bundle/msix/*.msix
-          if-no-files-found: error
-          retention-days: 90
 
       # Archived with the version it carries: a rejected submission is sent
       # again from the same file.
