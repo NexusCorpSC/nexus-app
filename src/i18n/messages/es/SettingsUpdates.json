@@ -13,5 +13,8 @@
   "percent": "{percent} %",
   "megabytes": "{size} MB",
   "install": "Instalar y reiniciar",
-  "installFailed": "La instalación ha fallado: {error}"
+  "installFailed": "La instalación ha fallado: {error}",
+  "storeDescription": "Esta versión viene de Microsoft Store, que la actualiza por ti.",
+  "openStore": "Abrir Microsoft Store",
+  "openStoreFailed": "No se ha podido abrir Microsoft Store: {error}"
 }

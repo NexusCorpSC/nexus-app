@@ -19,6 +19,7 @@ mod region;
 mod screenshots;
 mod session;
 mod shortcuts;
+mod store;
 mod talk;
 mod telemetry;
 mod tray;
@@ -43,6 +44,11 @@ pub fn run() {
     // later on the message loop, aborts the process without printing anywhere a
     // packaged build can show. This is what turns that into a log line.
     diagnostics::install_panic_logger();
+
+    #[cfg(windows)]
+    if store::webview_missing() {
+        return;
+    }
 
     let app = tauri::Builder::default()
         // `store` persists the API base URL and the better-auth session token.
@@ -140,6 +146,8 @@ pub fn run() {
             browser_auth::cancel_browser_sign_in,
             native_labels::set_native_labels,
             native_labels::app_locale,
+            store::is_store_install,
+            store::open_store_updates,
         ])
         .on_window_event(|window, event| {
             // Dismiss the search palette when it loses focus, the way a command
@@ -167,7 +175,15 @@ pub fn run() {
             // Everything logged from here on lands next to the app's data
             // rather than in the process-wide fallback.
             diagnostics::init(app.handle());
-            log(format!("Nexus App {} started", app.package_info().version));
+            let package = store::package_name();
+            log(format!(
+                "Nexus App {} started{}",
+                app.package_info().version,
+                package
+                    .as_ref()
+                    .map(|name| format!(" from the package {name}"))
+                    .unwrap_or_default()
+            ));
 
             // Says the app is running, and gives a way in that does not depend
             // on a combination the system may have refused. Not fatal either:
@@ -181,11 +197,15 @@ pub fn run() {
             // configuration it refuses would otherwise take the whole launch
             // down with it. Losing the update check is no reason to deny the
             // user the app — the same rule the global shortcuts follow below.
-            if let Err(error) = app
-                .handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())
-            {
-                log(format!("updates unavailable: {error}"));
+            //
+            // Left out of the Store version, which the Store updates.
+            if package.is_none() {
+                if let Err(error) = app
+                    .handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())
+                {
+                    log(format!("updates unavailable: {error}"));
+                }
             }
 
             // Reads the keyboard whatever has focus, which is what makes the

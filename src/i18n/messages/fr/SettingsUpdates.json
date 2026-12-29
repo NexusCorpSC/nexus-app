@@ -13,5 +13,8 @@
   "percent": "{percent} %",
   "megabytes": "{size} Mo",
   "install": "Installer et redémarrer",
-  "installFailed": "L'installation a échoué : {error}"
+  "installFailed": "L'installation a échoué : {error}",
+  "storeDescription": "Cette version vient du Microsoft Store, qui la met à jour lui-même.",
+  "openStore": "Ouvrir le Microsoft Store",
+  "openStoreFailed": "Impossible d'ouvrir le Microsoft Store : {error}"
 }

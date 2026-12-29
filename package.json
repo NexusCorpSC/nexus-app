@@ -1,7 +1,7 @@
 {
   "name": "nexus-app",
   "private": true,
-  "version": "0.69.0",
+  "version": "0.69.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "tauri:build:store": "tauri build --no-bundle && tauri bundle --config src-tauri/tauri.microsoftstore.conf.json",
+    "tauri:build:store": "tauri build --no-bundle && npm run msix",
+    "msix": "pwsh -NoProfile -File scripts/msix.ps1",
     "i18n:types": "node scripts/i18n.mjs types",
     "i18n:check": "node scripts/i18n.mjs check",
     "shared:check": "node scripts/shared.mjs check",

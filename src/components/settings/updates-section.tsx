@@ -6,6 +6,8 @@ import {
   checkForUpdate,
   describeUpdateError,
   installUpdate,
+  isStoreInstall,
+  openStoreUpdates,
   type Update,
   type UpdateProgress,
 } from "@/lib/updates";
@@ -41,6 +43,7 @@ function formatMegabytes(bytes: number): string {
 export function UpdatesSection() {
   const t = useTranslations("SettingsUpdates");
   const [version, setVersion] = useState("");
+  const [fromStore, setFromStore] = useState(false);
   const [update, setUpdate] = useState<Update | null>(null);
   const [updateState, setUpdateState] = useState<
     "idle" | "checking" | "latest" | "available" | "installing"
@@ -53,6 +56,7 @@ export function UpdatesSection() {
 
   useEffect(() => {
     void getVersion().then(setVersion);
+    void isStoreInstall().then(setFromStore);
   }, []);
 
   /** The check the user asked for, so its failures are shown rather than logged. */
@@ -95,22 +99,46 @@ export function UpdatesSection() {
     }
   }
 
+  async function handleOpenStore() {
+    setUpdateError(null);
+
+    try {
+      await openStoreUpdates();
+    } catch (cause) {
+      setUpdateError(
+        t("openStoreFailed", {
+          error: cause instanceof Error ? cause.message : String(cause),
+        }),
+      );
+    }
+  }
+
   return (
     <section>
       <SettingsSectionHeader
         title={t("title")}
-        description={t("description")}
+        description={fromStore ? t("storeDescription") : t("description")}
         actions={
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => void handleUpdateCheck()}
-            disabled={
-              updateState === "checking" || updateState === "installing"
-            }
-          >
-            {updateState === "checking" ? t("checking") : t("check")}
-          </Button>
+          fromStore ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void handleOpenStore()}
+            >
+              {t("openStore")}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void handleUpdateCheck()}
+              disabled={
+                updateState === "checking" || updateState === "installing"
+              }
+            >
+              {updateState === "checking" ? t("checking") : t("check")}
+            </Button>
+          )
         }
       />
 
