@@ -67,6 +67,3 @@ $package = Join-Path $out "Nexus-App_$($version)_x64.msix"
 Invoke-Tool $makeappx @('pack', '/d', $stage, '/p', $package, '/o')
 
 Write-Host "$package ($($identity.name) $packageVersion)"
-if ($identity.provisional) {
-  Write-Warning 'Provisional identity: Partner Center will refuse this package. Fill in src-tauri/msix/identity.json.'
-}

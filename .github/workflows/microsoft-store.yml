@@ -102,8 +102,7 @@ jobs:
           retention-days: 90
 
       # Archived with the version it carries: a rejected submission is sent
-      # again from the same file. Not with a provisional identity, which
-      # Partner Center refuses.
+      # again from the same file.
       #
       # `--clobber` so re-running after a failure replaces the asset instead of
       # stopping on the one already uploaded.
@@ -112,12 +111,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $identity = Get-Content src-tauri/msix/identity.json -Raw | ConvertFrom-Json
-          if ($identity.provisional) {
-            Write-Host '::warning::Provisional identity in src-tauri/msix/identity.json: the package is not attached to the release.'
-            exit 0
-          }
-
           $package = Get-ChildItem -Path 'src-tauri/target/release/bundle/msix/*.msix' -File |
             Select-Object -First 1
 

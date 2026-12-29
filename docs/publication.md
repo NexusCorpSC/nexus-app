@@ -77,8 +77,8 @@ recopie telle quelle dans `identity.json` (rien n'y est secret) :
 | Package/Properties/PublisherDisplayName | `publisherDisplayName` |
 | le nom réservé | `displayName` |
 
-Tant que `provisional` vaut `true`, le paquet se construit et se teste, mais la
-CI ne l'attache pas aux releases. Retirer cette ligne avec les vraies valeurs.
+`displayName` est le nom affiché dans le menu Démarrer : il doit être l'un des
+noms réservés de la fiche, sinon l'envoi est refusé.
 
 ### Version
 
