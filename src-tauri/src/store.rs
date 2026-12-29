@@ -17,7 +17,7 @@ pub(crate) fn package_name() -> Option<String> {
     // Fails outside a package: that is how Windows says there is none.
     let package = Package::Current().ok()?;
     let name = package.Id().and_then(|id| id.FullName());
-    Some(name.map(|name| name.to_string()).unwrap_or_default())
+    Some(name.map(|name| name.to_string_lossy()).unwrap_or_default())
 }
 
 #[cfg(not(windows))]
