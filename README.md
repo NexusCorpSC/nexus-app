@@ -95,7 +95,8 @@ sur le corps. Le bouton « Y aller » d'un marqueur ouvre cet onglet.
 
 Star Citizen peut donner à l'app, sur votre PC seulement, votre solde aUEC,
 votre santé, votre oxygène, le vaisseau où vous êtes assis, son carburant
-hydrogène et quantum, sa vitesse et son altitude. La page **Télémétrie** les
+hydrogène et quantum, sa vitesse et son altitude, le lieu où vous êtes, votre
+contrat suivi et votre saut quantique. La page **Télémétrie** les
 affiche en direct, avec les dernières morts et réapparitions, et peut
 déclencher des actions du jeu (carte stellaire, lampe, train
 d'atterrissage…) ; celles qui sont sans retour, comme l'éjection ou
@@ -107,13 +108,14 @@ Dans une escouade, l'app vous passe aussi **éliminé** dès que vous êtes à
 terre ou mort, et **actif** à la réapparition (le jeu ne dit pas quand on vous
 relève : repassez actif vous-même). Réglage dans **Paramètres › Jeu**.
 
-Pour l'activer, dans **Paramètres › Jeu › Télémétrie du jeu**, jeu fermé :
+Pour l'activer, dans Star Citizen, **Options › Comms, FOIP, VR & Head
+Tracking**, en bas de la liste :
 
-1. **Définir à 1** la variable `GRPC_CLIENT_SERVER_ENABLED` (ou, dans
-   PowerShell : `[Environment]::SetEnvironmentVariable('GRPC_CLIENT_SERVER_ENABLED','1','User')`),
-   puis quitter complètement le RSI Launcher et le relancer.
-2. **Activer** pour votre version du jeu : l'app ajoute `GameTelemetryEnabled`
-   au fichier `attributes.xml`, après en avoir gardé une copie.
+1. Mettre **Game Telemetry** sur Oui, et **Game Telemetry Actions** aussi pour
+   déclencher des actions depuis l'app.
+2. Cliquer sur **Game Telemetry Passphrase** pour copier la phrase secrète.
+3. La coller dans l'app, dans **Paramètres › Jeu › Télémétrie du jeu**. Elle est
+   chiffrée sur votre PC et n'est envoyée qu'au jeu.
 
 ### Couleurs du constructeur
 

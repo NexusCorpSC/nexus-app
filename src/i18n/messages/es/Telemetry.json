@@ -1,20 +1,27 @@
 {
   "title": "Telemetría del juego",
-  "description": "Lo que Star Citizen dice de tu personaje y de tu nave, en directo, y las acciones que la app puede activar en el juego. Nada sale de tu PC, salvo lo que preguntes a Nexus Chat.",
+  "description": "Lo que Star Citizen dice de tu personaje y de tu nave, en directo, y las acciones que la app puede activar en el juego. Nada sale de tu PC, salvo lo que preguntes a Nexus Chat y tu estado «abatido» en el escuadrón (se puede desactivar).",
   "status": {
     "disabled": "Desactivada",
     "waiting": "Esperando el juego",
     "live": "En directo",
-    "noCharacter": "Conectado, sin personaje"
+    "noCharacter": "Conectado, sin personaje",
+    "needsPassphrase": "Falta la frase secreta",
+    "unauthorized": "Frase secreta rechazada",
+    "menu": "Conectado, en el menú",
+    "loading": "Conectado, cargando"
   },
   "empty": {
     "disabled": "La telemetría está desactivada en los ajustes.",
-    "waiting": "El juego no está abierto, o su telemetría no está activada.",
-    "noCharacter": "Conectado al juego. Los datos llegan en cuanto hay un personaje en el juego."
+    "waiting": "El juego no está abierto, o su telemetría no está activada en sus opciones.",
+    "noCharacter": "Conectado al juego. Los datos llegan en cuanto hay un personaje en el juego.",
+    "passphrase": "Falta la frase secreta de la telemetría del juego: pégala en los ajustes."
   },
   "help": {
     "disabled": "La telemetría está desactivada.",
-    "waiting": "Ningún servicio de telemetría responde en 127.0.0.1:{port}. Abre el juego tras activar GameTelemetryEnabled y la variable GRPC_CLIENT_SERVER_ENABLED (Ajustes › Juego).",
+    "waiting": "Ningún servicio de telemetría responde en 127.0.0.1:{port}. Abre el juego y pon Game Telemetry en Sí en sus opciones (Comms, FOIP, VR & Head Tracking).",
+    "needsPassphrase": "Activa Game Telemetry en las opciones del juego y pega su frase secreta en los ajustes de la app.",
+    "unauthorized": "El juego ha rechazado la frase secreta. Cópiala de nuevo desde sus opciones y pégala en los ajustes de la app.",
     "settings": "Abrir los ajustes"
   },
   "home": {
@@ -35,7 +42,12 @@
     "atmosphere": "Atmósfera",
     "breathable": "Respirable",
     "notBreathable": "Irrespirable",
-    "seat": "Asiento"
+    "seat": "Asiento",
+    "crimeStat": "CrimeStat {level}",
+    "location": "Lugar",
+    "armistice": "Zona de armisticio",
+    "jurisdiction": "Jurisdicción",
+    "operatorMode": "Modo del asiento"
   },
   "vehicle": {
     "title": "Nave",
@@ -57,7 +69,9 @@
     "bpm": "{value} lpm",
     "ms": "{value} m/s",
     "m": "{value} m",
-    "degrees": "{value}°"
+    "degrees": "{value}°",
+    "km": "{value} km",
+    "milliseconds": "{value} ms"
   },
   "locomotion": {
     "onFoot": "A pie",
@@ -69,6 +83,17 @@
     "gunner": "Artillero",
     "crew": "Tripulación"
   },
+  "operatorMode": {
+    "flight": "Vuelo",
+    "combat": "Combate",
+    "turret": "Torreta",
+    "missile": "Misiles",
+    "scanning": "Escaneo",
+    "mining": "Minería",
+    "quantum": "Cuántico",
+    "refuel": "Repostaje",
+    "salvage": "Recuperación"
+  },
   "masterMode": {
     "navigation": "NAV",
     "scm": "SCM",
@@ -79,6 +104,28 @@
     "deploying": "Desplegando",
     "deployed": "Desplegado",
     "retracting": "Recogiendo"
+  },
+  "quantumTravel": {
+    "destination": "Destino cuántico",
+    "unknown": "Desconocido",
+    "aligning": "Alineando",
+    "traveling": "En salto",
+    "spool": "Arranque",
+    "calibration": "Calibración",
+    "eta": "Llegada en",
+    "remaining": "Distancia restante"
+  },
+  "contract": {
+    "title": "Contrato seguido",
+    "progress": "Objetivos {done}/{total}",
+    "timeLeft": "Quedan {time}"
+  },
+  "debug": {
+    "title": "Rendimiento",
+    "fps": "FPS",
+    "ping": "Ping",
+    "serverFps": "FPS del servidor",
+    "shard": "Shard"
   },
   "events": {
     "title": "Eventos",
@@ -94,7 +141,7 @@
   },
   "actions": {
     "title": "Acciones del juego",
-    "hint": "Cada acción se activa al hacer clic. Las de alto impacto (eyección, autodestrucción, salida de emergencia, apagar energía o escudos, motor cuántico, tren de aterrizaje, abrir las puertas) piden confirmación. Para una acción mantenida, indica una duración en segundos.",
+    "hint": "Cada acción se activa al hacer clic. Las de alto impacto (eyección, autodestrucción, salida de emergencia, apagar energía o escudos, motor cuántico, tren de aterrizaje, abrir las puertas) piden confirmación. Para una acción mantenida, indica una duración en segundos. El juego solo las acepta si Game Telemetry Actions está en Sí en sus opciones.",
     "notConnected": "Las acciones están disponibles cuando la app está conectada al juego.",
     "loading": "Cargando acciones…",
     "loadError": "No se pudo leer la lista de acciones.",
@@ -108,7 +155,8 @@
     "confirmTitle": "¿Activar esta acción?",
     "confirmBody": "Esta acción tiene un gran impacto en el juego. Se activará de inmediato.",
     "cancel": "Cancelar",
-    "confirm": "Activar"
+    "confirm": "Activar",
+    "off": "El juego no ofrece ninguna acción. Pon Game Telemetry Actions en Sí en sus opciones."
   },
   "triggerStatus": {
     "ok": "Activada.",
@@ -117,13 +165,12 @@
     "rateLimited": "Demasiadas acciones seguidas, inténtalo de nuevo en un momento.",
     "failed": "El juego no pudo activar la acción.",
     "holdNotAllowed": "Esta acción no se puede mantener.",
-    "filtered": "El juego rechaza esta acción."
+    "filtered": "El juego bloquea esta acción por ahora (menú, cinemática…)."
   },
   "errors": {
     "notConnected": "La app no está conectada al juego.",
     "confirmationRequired": "Esta acción requiere confirmación.",
-    "gameRunning": "Cierra Star Citizen primero: reescribe este archivo al salir.",
-    "buildNotFound": "Versión del juego no encontrada.",
-    "unexpectedFile": "attributes.xml no tiene la forma esperada: no se ha cambiado nada."
+    "passphraseInvalid": "Esta frase secreta no tiene la forma esperada: 128 caracteres como máximo, sin acentos.",
+    "actionRefused": "El juego ha rechazado la llamada. Comprueba que Game Telemetry Actions está en Sí en sus opciones."
   }
 }

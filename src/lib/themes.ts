@@ -117,7 +117,7 @@ const CLASS_PREFIXES: Record<string, ThemeId> = {
 
 /**
  * Words of the manufacturer's name, for when the class name says nothing: the
- * telemetry is reverse-engineered, and the field may carry a name or a code.
+ * telemetry gives a name in the game's language, empty for some vehicles.
  * Matched against the lower-cased name, longest first.
  */
 const NAME_WORDS: [string, ThemeId][] = [

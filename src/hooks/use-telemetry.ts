@@ -21,6 +21,7 @@ const TICK_MS = 1_000;
 export function useTelemetry(): TelemetryStatus & { now: number } {
   const [connection, setConnection] = useState<Connection>("disabled");
   const [port, setPort] = useState(0);
+  const [hasPassphrase, setHasPassphrase] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY_SNAPSHOT);
   const [now, setNow] = useState(() => Date.now());
 
@@ -42,7 +43,11 @@ export function useTelemetry(): TelemetryStatus & { now: number } {
       setConnection(event.payload);
       void getTelemetryStatus()
         .then((status) => {
-          if (!gone) setPort(status.port);
+          if (gone) return;
+          setPort(status.port);
+          setHasPassphrase(status.hasPassphrase);
+          // The parts of a session that ended are gone.
+          setSnapshot(status.snapshot);
         })
         .catch(() => {});
     })
@@ -54,6 +59,7 @@ export function useTelemetry(): TelemetryStatus & { now: number } {
         if (gone) return;
         setConnection(status.connection);
         setPort(status.port);
+        setHasPassphrase(status.hasPassphrase);
         setSnapshot(status.snapshot);
       })
       .catch((error) => console.error("cannot read the telemetry", error));
@@ -66,5 +72,5 @@ export function useTelemetry(): TelemetryStatus & { now: number } {
     };
   }, []);
 
-  return { connection, port, snapshot, now };
+  return { connection, port, hasPassphrase, snapshot, now };
 }

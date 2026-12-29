@@ -7,9 +7,12 @@ import {
   enumName,
   fresh,
   GAME_EVENT,
+  GAME_STATE,
   levelShare,
   LOCOMOTION,
   MASTER_MODE,
+  OPERATOR_MODE,
+  QUANTUM_TRAVEL,
   share,
   type TelemetryStatus,
 } from "@/lib/telemetry";
@@ -17,8 +20,27 @@ import { cn } from "@/lib/utils";
 
 type Telemetry = TelemetryStatus & { now: number };
 
-/** A share from 0 to 1, as a bar. Red under a quarter. */
-function Meter({ label, value }: { label: string; value: number | null }) {
+/** `1:02:05`, or `2:05` under an hour. */
+function duration(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  return hours > 0
+    ? `${hours}:${pad(minutes)}:${pad(whole % 60)}`
+    : `${minutes}:${pad(whole % 60)}`;
+}
+
+/** A share from 0 to 1, as a bar. Red under a quarter, unless `neutral`. */
+function Meter({
+  label,
+  value,
+  neutral = false,
+}: {
+  label: string;
+  value: number | null;
+  neutral?: boolean;
+}) {
   const format = useFormatter();
   if (value === null) return null;
   return (
@@ -33,7 +55,7 @@ function Meter({ label, value }: { label: string; value: number | null }) {
         <div
           className={cn(
             "h-full rounded-full",
-            value < 0.25 ? "bg-red-400" : "bg-nexus-accent",
+            value < 0.25 && !neutral ? "bg-red-400" : "bg-nexus-accent",
           )}
           style={{ width: `${value * 100}%` }}
         />
@@ -65,10 +87,23 @@ export function TelemetryBadge({ telemetry }: { telemetry: Telemetry }) {
   if (telemetry.connection === "waiting") {
     return <Badge tone="warning">{t("status.waiting")}</Badge>;
   }
-  return actor ? (
-    <Badge tone="success">{t("status.live")}</Badge>
-  ) : (
-    <Badge tone="warning">{t("status.noCharacter")}</Badge>
+  if (telemetry.connection === "needs-passphrase") {
+    return <Badge tone="warning">{t("status.needsPassphrase")}</Badge>;
+  }
+  if (telemetry.connection === "unauthorized") {
+    return <Badge tone="warning">{t("status.unauthorized")}</Badge>;
+  }
+  if (actor) return <Badge tone="success">{t("status.live")}</Badge>;
+  const game = fresh(telemetry.snapshot.game, telemetry.now);
+  const state = enumName(GAME_STATE, game?.state);
+  return (
+    <Badge tone="warning">
+      {state === "frontEnd"
+        ? t("status.menu")
+        : state === "loading"
+          ? t("status.loading")
+          : t("status.noCharacter")}
+    </Badge>
   );
 }
 
@@ -95,7 +130,11 @@ export function TelemetryPanel({
           ? t("empty.noCharacter")
           : telemetry.connection === "waiting"
             ? t("empty.waiting")
-            : t("empty.disabled")}
+            : telemetry.connection === "disabled"
+              ? t("empty.disabled")
+              : telemetry.connection === "unauthorized"
+                ? t("help.unauthorized")
+                : t("empty.passphrase")}
       </p>
     );
   }
@@ -111,6 +150,12 @@ export function TelemetryPanel({
   const flightState = vehicle?.flight?.state ?? null;
   const gear = enumName(DEPLOYMENT, flightState?.gear);
   const masterMode = enumName(MASTER_MODE, vehicle?.masterMode?.mode);
+  const operatorMode = enumName(OPERATOR_MODE, actor?.state?.operatorMode);
+  const location = actor?.state?.location ?? null;
+  const places = location?.hierarchy.map((place) => place.displayName) ?? [];
+  const crimeStat = actor?.state?.crimeStat ?? 0;
+  const travel = vehicle?.quantumTravel ?? null;
+  const travelState = enumName(QUANTUM_TRAVEL, travel?.state);
   const coupled = vehicle?.flight?.settings?.ifcsCoupled?.active;
 
   return (
@@ -123,13 +168,32 @@ export function TelemetryPanel({
                 ? t("player.auec", { amount: number(actor.state.uecBalance) })
                 : "—"}
             </Reading>
-            {locomotion ? (
-              <Badge>
-                {t(`locomotion.${locomotion}`)}
-                {role ? ` · ${t(`role.${role}`)}` : ""}
-              </Badge>
-            ) : null}
+            <div className="flex flex-wrap gap-1.5">
+              {crimeStat > 0 ? (
+                <Badge tone="warning">
+                  {t("player.crimeStat", { level: crimeStat })}
+                </Badge>
+              ) : null}
+              {locomotion ? (
+                <Badge>
+                  {t(`locomotion.${locomotion}`)}
+                  {role ? ` · ${t(`role.${role}`)}` : ""}
+                </Badge>
+              ) : null}
+            </div>
           </div>
+          {places.length > 0 ? (
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <Reading label={t("player.location")}>
+                <span title={places.join(" › ")}>
+                  {compact ? places[places.length - 1] : places.join(" › ")}
+                </span>
+              </Reading>
+              {location?.armisticeZone ? (
+                <Badge>{t("player.armistice")}</Badge>
+              ) : null}
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             <Meter
               label={t("player.health")}
@@ -177,6 +241,16 @@ export function TelemetryPanel({
                     : t("player.notBreathable")
                   : "—"}
               </Reading>
+              {location?.jurisdiction ? (
+                <Reading label={t("player.jurisdiction")}>
+                  {location.jurisdiction.displayName}
+                </Reading>
+              ) : null}
+              {operatorMode ? (
+                <Reading label={t("player.operatorMode")}>
+                  {t(`operatorMode.${operatorMode}`)}
+                </Reading>
+              ) : null}
               {actor.state?.seatName ? (
                 <Reading label={t("player.seat")}>
                   {actor.state.seatName}
@@ -239,7 +313,9 @@ export function TelemetryPanel({
               {t("units.ms", { value: number(instruments?.speed) })}
             </Reading>
             <Reading label={t("vehicle.altitude")}>
-              {t("units.m", { value: number(instruments?.altitude) })}
+              {typeof instruments?.altitude === "number"
+                ? t("units.m", { value: number(instruments.altitude) })
+                : "—"}
             </Reading>
             {!compact ? (
               <>
@@ -260,9 +336,129 @@ export function TelemetryPanel({
               </>
             ) : null}
           </div>
+          {travel &&
+          (travelState === "aligning" || travelState === "traveling") ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <Reading label={t("quantumTravel.destination")}>
+                  {travel.destination?.displayName ??
+                    t("quantumTravel.unknown")}
+                </Reading>
+                <Badge>{t(`quantumTravel.${travelState}`)}</Badge>
+              </div>
+              {travelState === "aligning" ? (
+                <div className="grid grid-cols-2 gap-x-4">
+                  <Meter
+                    label={t("quantumTravel.spool")}
+                    value={levelShare(travel.spoolRatio)}
+                    neutral
+                  />
+                  <Meter
+                    label={t("quantumTravel.calibration")}
+                    value={levelShare(travel.calibrationRatio)}
+                    neutral
+                  />
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-3">
+                  <Reading label={t("quantumTravel.eta")}>
+                    {travel.etaSeconds === null
+                      ? "—"
+                      : duration(travel.etaSeconds)}
+                  </Reading>
+                  <Reading label={t("quantumTravel.remaining")}>
+                    {t("units.km", {
+                      value: number(
+                        travel.remainingDistanceM === null
+                          ? null
+                          : travel.remainingDistanceM / 1000,
+                      ),
+                    })}
+                  </Reading>
+                </div>
+              )}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The contract the player tracks in the game. */
+export function TelemetryContract({ telemetry }: { telemetry: Telemetry }) {
+  const t = useTranslations("Telemetry");
+  const { contract, actor } = telemetry.snapshot;
+  if (!contract || !fresh(actor, telemetry.now)) return null;
+  const left =
+    contract.endsAtUnixMs === null
+      ? null
+      : Math.max(0, (contract.endsAtUnixMs - telemetry.now) / 1000);
+
+  return (
+    <Card className="p-4">
+      <h2 className="mb-3 font-display text-sm font-semibold tracking-[0.12em] text-nexus-muted uppercase">
+        {t("contract.title")}
+      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <span className="text-[15px] text-nexus-bright">{contract.title}</span>
+        <span className="flex flex-wrap gap-1.5">
+          {contract.objectivesTotal > 0 ? (
+            <Badge>
+              {t("contract.progress", {
+                done: contract.objectivesCompleted,
+                total: contract.objectivesTotal,
+              })}
+            </Badge>
+          ) : null}
+          {left !== null ? (
+            <Badge tone={left < 600 ? "warning" : "default"}>
+              {t("contract.timeLeft", { time: duration(left) })}
+            </Badge>
+          ) : null}
+        </span>
+      </div>
+      {contract.giverName ? (
+        <p className="text-xs text-nexus-muted">{contract.giverName}</p>
+      ) : null}
+      {contract.currentObjective?.text ? (
+        <p className="mt-2 text-[13px] text-nexus-soft">
+          {contract.currentObjective.text}
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Frame rate, network and server, when the game sends them. */
+export function TelemetryDebug({ telemetry }: { telemetry: Telemetry }) {
+  const t = useTranslations("Telemetry");
+  const format = useFormatter();
+  const debug = fresh(telemetry.snapshot.game, telemetry.now)?.debug;
+  if (!debug) return null;
+  const whole = (value: number) =>
+    format.number(value, { maximumFractionDigits: 0 });
+
+  return (
+    <Card className="p-4">
+      <h2 className="mb-3 font-display text-sm font-semibold tracking-[0.12em] text-nexus-muted uppercase">
+        {t("debug.title")}
+      </h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Reading label={t("debug.fps")}>{whole(debug.fps)}</Reading>
+        <Reading label={t("debug.ping")}>
+          {debug.network
+            ? t("units.milliseconds", { value: whole(debug.network.pingMs) })
+            : "—"}
+        </Reading>
+        <Reading label={t("debug.serverFps")}>
+          {debug.server ? whole(debug.server.fps) : "—"}
+        </Reading>
+        <Reading label={t("debug.shard")}>
+          {debug.shardName || debug.shardId || "—"}
+        </Reading>
+      </div>
+    </Card>
   );
 }
 

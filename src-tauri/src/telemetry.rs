@@ -1,27 +1,33 @@
-//! The game's telemetry: a gRPC service Star Citizen opens on 127.0.0.1 when
-//! `GameTelemetryEnabled` is set in its `attributes.xml`.
+//! The game's telemetry: the gRPC service Star Citizen opens on 127.0.0.1 when
+//! the player turns on Game Telemetry in its options (Comms, FOIP, VR & Head
+//! Tracking). Documented by RSI:
+//! <https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/>.
 //!
-//! The service streams the state of the player — vitals, balance, the vehicle
-//! they sit in — about twenty times a second, lists the actions it lets a
-//! client trigger, and triggers them. This module holds the stream from Rust,
-//! so it lives as long as the app and not as long as a window: it connects
-//! when the game opens the service, keeps the latest frame, hands it to the
-//! windows a few times a second (`telemetry://frame`) and each game event as
-//! it comes (`telemetry://event`), and waits for the next game when this one
-//! closes.
+//! The service streams the state of the player — vitals, balance, location,
+//! tracked contract, the vehicle they sit in — about twenty times a second,
+//! lists the actions it lets a client trigger, and triggers them. This module
+//! holds the stream from Rust, so it lives as long as the app and not as long
+//! as a window: it connects when the game opens the service, keeps the latest
+//! frame, hands it to the windows a few times a second (`telemetry://frame`)
+//! and each game event as it comes (`telemetry://event`), and waits for the
+//! next game when this one closes.
 //!
-//! Only the loopback address is ever dialled, without TLS — the game offers
-//! nothing else. Nothing here is sent anywhere: what the frontend does with a
-//! frame stays on this computer, except what the player asks Nexus Chat.
+//! Every call carries the passphrase the game shows in its options, which the
+//! player pastes in the settings. It is stored encrypted (`src/session.rs`)
+//! and never handed back to a window. Refused, it is not tried again until the
+//! player gives another or the game opens its service anew: the game throttles
+//! wrong passphrases.
 //!
-//! The schema is in `proto/`, compiled by `build.rs`. It carries no position:
-//! the NPS still reads `/showlocation` and `r_displayInfo`.
+//! Only the loopback address is ever dialled: the service is not encrypted.
+//! What the frontend does with a frame stays on this computer, except the state
+//! Nexus Chat reads for the player and their « éliminé » row in the squad.
 //!
-//! The rest is the switch that turns the service on: an attribute of the
-//! game's `attributes.xml`, written only on the player's click, with the game
-//! closed (it rewrites that file when it exits) and a copy of the file kept.
+//! The schema is RSI's, in `proto/`, compiled by `build.rs`. It names the
+//! player's location but gives no coordinates: the NPS still reads
+//! `/showlocation` and `r_displayInfo`. The app never touches the game's files
+//! to turn the service on.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -30,7 +36,11 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_store::StoreExt;
 use tokio::sync::watch;
+use tonic::metadata::{Ascii, MetadataValue};
+use tonic::service::interceptor::InterceptedService;
+use tonic::service::Interceptor;
 use tonic::transport::{Channel, Endpoint};
+use tonic::{Code, Request, Status as RpcStatus};
 
 use crate::diagnostics::log;
 
@@ -58,11 +68,14 @@ const MIN_BACKOFF: Duration = Duration::from_secs(2);
 const MAX_BACKOFF: Duration = Duration::from_secs(15);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
-/// The game sends nothing at the menu, so silence is not a sign of a dead
-/// stream: HTTP/2 pings are. A game that stops answering them (frozen,
-/// crashed with the socket held) ends the stream.
-const KEEP_ALIVE_INTERVAL: Duration = Duration::from_secs(20);
-const KEEP_ALIVE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a refused passphrase makes the game throttle every call.
+const THROTTLE: Duration = Duration::from_secs(1);
+/// TCP keepalive, as RSI's own client does it: it ends a link whose other end
+/// is gone. A game that hangs with the link up is caught by the sequence
+/// number of its frames (see [`Snapshot::absorb`]).
+const KEEP_ALIVE_IDLE: Duration = Duration::from_secs(10);
+const KEEP_ALIVE_INTERVAL: Duration = Duration::from_secs(2);
+const KEEP_ALIVE_PROBES: u32 = 10;
 /// The game events kept for a window that opens late.
 const MAX_EVENTS: usize = 20;
 
@@ -70,24 +83,10 @@ const MAX_EVENTS: usize = 20;
 const STORE_FILE: &str = "settings.json";
 const KEY_ENABLED: &str = "telemetryEnabled";
 
-const ATTRIBUTE: &str = "GameTelemetryEnabled";
-/// Where a build keeps the attributes of the default profile, from its folder
-/// (`…\StarCitizen\LIVE`).
-const ATTRIBUTES_PATH: [&str; 6] = [
-    "user",
-    "client",
-    "0",
-    "Profiles",
-    "default",
-    "attributes.xml",
-];
-#[cfg(windows)]
-const GAME_EXECUTABLE: &str = "StarCitizen.exe";
-/// The user environment variable the game also needs before it opens the
-/// service: without it, `GameTelemetryEnabled` alone does nothing and no
-/// `GameTelemetryService` line reaches `Game.log`. The game inherits it from
-/// the RSI Launcher, which reads the environment when it starts.
-const ENV_VAR: &str = "GRPC_CLIENT_SERVER_ENABLED";
+/// The passphrase, sealed. Only Rust reads and writes it.
+const KEY_PASSPHRASE: &str = "telemetryPassphrase";
+/// The longest passphrase the game takes.
+const MAX_PASSPHRASE: usize = 128;
 
 /// The port the game said it opened, read from `Game.log`.
 static PORT: AtomicU16 = AtomicU16::new(DEFAULT_PORT);
@@ -102,25 +101,98 @@ pub enum Connection {
     /// Turned off in the settings.
     #[default]
     Disabled,
+    /// The player has not given the game's passphrase yet.
+    NeedsPassphrase,
     /// Nothing answers on the port: the game is closed, or its service off.
     Waiting,
-    /// The stream is open. Frames come only while a character is in the
-    /// game, so an open stream can be silent at the menu.
+    /// The game refused the passphrase: the player must paste the new one.
+    Unauthorized,
+    /// The game took the passphrase.
     Connected,
 }
 
-/// The latest of each part of a frame, with when it came.
+/// The latest frame, each part with when it came.
 ///
-/// The parts are kept apart because a frame need not carry them all: the
-/// vehicle part goes quiet when the player leaves their seat. The frontend
-/// ages each one out on its own (`src/lib/telemetry.ts`).
+/// The game leaves out the parts that do not apply — no `vehicle` out of a
+/// seat, no `actor` at the menu — so a part absent from a new frame is over.
+/// The frontend also ages them (`src/lib/telemetry.ts`), for a game that
+/// froze.
 #[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    /// The sequence number of the last frame.
+    #[serde(skip)]
+    sequence: Option<u64>,
+    pub game: Option<Stamped<proto::GameFrame>>,
     pub actor: Option<Stamped<proto::ActorFrame>>,
     pub vehicle: Option<Stamped<proto::VehicleState>>,
     pub weapons: Option<Stamped<proto::WeaponsFrame>>,
+    /// The tracked contract, which the game sends only when it changes.
+    pub contract: Option<proto::ContractDetails>,
     pub events: Vec<GameEvent>,
+}
+
+impl Snapshot {
+    /// Takes `frame` in; returns its game events.
+    ///
+    /// A frame with the number of the last one is the same frame sent again:
+    /// the game is stuck. It is ignored, so that the parts go stale.
+    fn absorb(
+        &mut self,
+        frame: proto::TelemetryStreamResponse,
+        received_at: u64,
+    ) -> Vec<GameEvent> {
+        let sequence = frame.header.map(|header| header.sequence);
+        if sequence.is_some() && sequence == self.sequence {
+            return Vec::new();
+        }
+        self.sequence = sequence;
+
+        let tracked = frame
+            .actor
+            .as_ref()
+            .and_then(|actor| actor.state.as_ref())
+            .and_then(|state| state.tracked_contract.as_ref())
+            .filter(|contract| contract.revision != 0);
+        match tracked {
+            None => self.contract = None,
+            // Sent once per revision: without it, the last one holds.
+            Some(contract) => {
+                if let Some(details) = &contract.details {
+                    self.contract = Some(details.clone());
+                }
+            }
+        }
+
+        self.game = Stamped::new(received_at, frame.game);
+        self.actor = Stamped::new(received_at, frame.actor);
+        self.vehicle = Stamped::new(received_at, frame.vehicle.and_then(|part| part.state));
+        self.weapons = Stamped::new(received_at, frame.weapons);
+
+        let events: Vec<GameEvent> = frame
+            .events
+            .map(|events| events.events)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|event| event.r#type != 0)
+            .map(|event| GameEvent {
+                kind: event.r#type,
+                received_at,
+            })
+            .collect();
+        self.events.extend(events.iter().cloned());
+        let overflow = self.events.len().saturating_sub(MAX_EVENTS);
+        self.events.drain(..overflow);
+        events
+    }
+
+    /// The session is over: only the past events are still true.
+    fn end_session(&mut self) {
+        *self = Self {
+            events: std::mem::take(&mut self.events),
+            ..Self::default()
+        };
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -129,6 +201,12 @@ pub struct Stamped<T> {
     /// Milliseconds since the Unix epoch.
     pub received_at: u64,
     pub data: T,
+}
+
+impl<T> Stamped<T> {
+    fn new(received_at: u64, data: Option<T>) -> Option<Self> {
+        data.map(|data| Self { received_at, data })
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -144,6 +222,8 @@ pub struct GameEvent {
 pub struct Status {
     pub connection: Connection,
     pub port: u16,
+    /// Whether a passphrase is stored. The passphrase itself stays in Rust.
+    pub has_passphrase: bool,
     pub snapshot: Snapshot,
 }
 
@@ -152,8 +232,8 @@ struct Inner {
     connection: Connection,
     snapshot: Snapshot,
     /// The open channel, for the calls that are not the stream.
-    channel: Option<Channel>,
-    /// The actions the game lists, asked once per connection.
+    link: Option<Link>,
+    /// The actions the game lists, read when the connection opens.
     actions: Option<Vec<Action>>,
     running: Option<watch::Sender<bool>>,
     /// Bumped each time the stream is told to start over (port, settings).
@@ -184,8 +264,9 @@ fn set_connection(app: &AppHandle, connection: Connection) {
         let changed = inner.connection != connection;
         inner.connection = connection;
         if connection != Connection::Connected {
-            inner.channel = None;
+            inner.link = None;
             inner.actions = None;
+            inner.snapshot.end_session();
         }
         changed
     };
@@ -195,15 +276,86 @@ fn set_connection(app: &AppHandle, connection: Connection) {
     }
 }
 
-/// `Game.log` named the port of the service: dial that one from now on.
+/// `Game.log` says the game just opened its service on `port`: dial it now
+/// rather than at the next try, unless it is already the one connected. A
+/// passphrase refused before may be the right one for this game (`PTU` has its
+/// own), so it gets one more try.
 pub(crate) fn set_port(app: &AppHandle, port: u16) {
-    if PORT.swap(port, Ordering::Relaxed) != port {
+    let changed = PORT.swap(port, Ordering::Relaxed) != port;
+    if changed {
         log(format!("telemetry: the game listens on port {port}"));
-        // A connection on the old port is wrong; one still waiting will pick
-        // the new port up at its next try, sooner if restarted now. The log
-        // has just been read: no need to read it again.
-        restart(app, false);
     }
+    if changed || lock(app).connection != Connection::Connected {
+        // The log has just been read: no need to read it again.
+        restart(app, false, Duration::ZERO);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* The passphrase                                                      */
+/* ------------------------------------------------------------------ */
+
+/// What the player pasted, as the game takes it: printable ASCII, without the
+/// spaces around it, 128 characters at most. `Ok(None)` if there is nothing.
+fn parse_passphrase(pasted: &str) -> Result<Option<String>, String> {
+    let passphrase = pasted.trim();
+    if passphrase.is_empty() {
+        return Ok(None);
+    }
+    let printable = passphrase.bytes().all(|byte| (0x20..0x7f).contains(&byte));
+    if !printable || passphrase.len() > MAX_PASSPHRASE {
+        return Err("passphraseInvalid".to_string());
+    }
+    Ok(Some(passphrase.to_string()))
+}
+
+fn stored_passphrase(app: &AppHandle) -> Option<String> {
+    let stored = app.get_store(STORE_FILE)?.get(KEY_PASSPHRASE)?;
+    let passphrase = crate::session::open(stored.as_str()?)?;
+    parse_passphrase(&passphrase).ok().flatten()
+}
+
+/// Sends the passphrase with every call. No `Debug`: it must not reach a log.
+#[derive(Clone)]
+struct Bearer(MetadataValue<Ascii>);
+
+impl Bearer {
+    fn new(passphrase: &str) -> Option<Self> {
+        let mut value: MetadataValue<Ascii> = format!("Bearer {passphrase}").parse().ok()?;
+        value.set_sensitive(true);
+        Some(Self(value))
+    }
+}
+
+impl Interceptor for Bearer {
+    fn call(&mut self, mut request: Request<()>) -> Result<Request<()>, RpcStatus> {
+        request
+            .metadata_mut()
+            .insert("authorization", self.0.clone());
+        Ok(request)
+    }
+}
+
+/// An open channel to the game, with the passphrase on every call.
+type Link = InterceptedService<Channel, Bearer>;
+
+/// Stores the passphrase the player pasted (empty: forgets it) and connects
+/// with it.
+#[tauri::command]
+pub fn telemetry_set_passphrase(app: AppHandle, passphrase: String) -> Result<(), String> {
+    let passphrase = parse_passphrase(&passphrase)?;
+    let store = app.store(STORE_FILE).map_err(|error| error.to_string())?;
+    match passphrase {
+        Some(passphrase) => store.set(KEY_PASSPHRASE, crate::session::seal(&passphrase)?),
+        None => {
+            store.delete(KEY_PASSPHRASE);
+        }
+    }
+    store.save().map_err(|error| error.to_string())?;
+    // The game may still be throttling after the one it refused.
+    let refused = lock(&app).connection == Connection::Unauthorized;
+    restart(&app, true, if refused { THROTTLE } else { Duration::ZERO });
+    Ok(())
 }
 
 /* ------------------------------------------------------------------ */
@@ -222,7 +374,7 @@ pub(crate) fn sync(app: &AppHandle) {
     let enabled = enabled(app);
     let running = lock(app).running.is_some();
     match (enabled, running) {
-        (true, false) => restart(app, true),
+        (true, false) => restart(app, true, Duration::ZERO),
         (false, true) => stop(app),
         _ => {}
     }
@@ -242,7 +394,7 @@ fn stop(app: &AppHandle) {
 
 /// Starts the stream over, or starts it, if the settings want one. With
 /// `read_log`, the port is first looked up in `Game.log`, off the main thread.
-fn restart(app: &AppHandle, read_log: bool) {
+fn restart(app: &AppHandle, read_log: bool, delay: Duration) {
     if !enabled(app) {
         return;
     }
@@ -253,7 +405,7 @@ fn restart(app: &AppHandle, read_log: bool) {
         }
         inner.generation += 1;
         // What the previous connection knew is not this one's.
-        inner.channel = None;
+        inner.link = None;
         inner.actions = None;
         let (cancel, cancelled) = watch::channel(false);
         inner.running = Some(cancel);
@@ -269,27 +421,37 @@ fn restart(app: &AppHandle, read_log: bool) {
                 PORT.store(port, Ordering::Relaxed);
             }
         }
+        tokio::time::sleep(delay).await;
         run(app, generation, cancelled).await;
     });
 }
 
 async fn run(app: AppHandle, generation: u64, mut cancelled: watch::Receiver<bool>) {
+    let Some(bearer) = stored_passphrase(&app).and_then(|passphrase| Bearer::new(&passphrase))
+    else {
+        settle(&app, generation, Connection::NeedsPassphrase);
+        return;
+    };
     let mut backoff = MIN_BACKOFF;
     loop {
         if *cancelled.borrow() || lock(&app).generation != generation {
             return;
         }
         let port = PORT.load(Ordering::Relaxed);
-        match stream_once(&app, port, generation, &mut cancelled).await {
+        match stream_once(&app, port, &bearer, generation, &mut cancelled).await {
             Ended::Cancelled => return,
             // The game was there: when it comes back, it is soon.
             Ended::Closed => backoff = MIN_BACKOFF,
             Ended::Unreachable => {}
+            // Trying it again would only feed the game's throttle.
+            Ended::Refused => {
+                settle(&app, generation, Connection::Unauthorized);
+                return;
+            }
         }
-        if lock(&app).generation != generation {
+        if !settle(&app, generation, Connection::Waiting) {
             return;
         }
-        set_connection(&app, Connection::Waiting);
         tokio::select! {
             _ = tokio::time::sleep(backoff) => {}
             _ = cancelled.changed() => return,
@@ -298,36 +460,49 @@ async fn run(app: AppHandle, generation: u64, mut cancelled: watch::Receiver<boo
     }
 }
 
+/// Sets the connection if the stream of `generation` is still the current one.
+fn settle(app: &AppHandle, generation: u64, connection: Connection) -> bool {
+    if lock(app).generation != generation {
+        return false;
+    }
+    set_connection(app, connection);
+    true
+}
+
+#[derive(Debug, PartialEq, Eq)]
 enum Ended {
     Cancelled,
     /// The stream was open, then ended.
     Closed,
-    /// Nothing answered.
+    /// Nothing answered, or the game is not ready to.
     Unreachable,
+    /// The game does not take the passphrase.
+    Refused,
 }
 
 fn endpoint(port: u16) -> Endpoint {
     Endpoint::from_shared(format!("http://127.0.0.1:{port}"))
         .expect("a loopback address is a valid URI")
         .connect_timeout(CONNECT_TIMEOUT)
-        .http2_keep_alive_interval(KEEP_ALIVE_INTERVAL)
-        .keep_alive_timeout(KEEP_ALIVE_TIMEOUT)
-        .keep_alive_while_idle(true)
+        .tcp_keepalive(Some(KEEP_ALIVE_IDLE))
+        .tcp_keepalive_interval(Some(KEEP_ALIVE_INTERVAL))
+        .tcp_keepalive_retries(Some(KEEP_ALIVE_PROBES))
 }
 
-async fn open_stream(
-    port: u16,
-) -> Option<(Channel, tonic::Streaming<proto::TelemetryStreamResponse>)> {
-    let channel = endpoint(port).connect().await.ok()?;
-    let mut client = GameTelemetryServiceClient::new(channel.clone());
-    match client
-        .telemetry_stream(proto::TelemetryStreamRequest {})
+/// Connects and asks for the list of actions, which tells whether the game
+/// takes the passphrase. The stream cannot: at the menu it may say nothing.
+async fn open_link(port: u16, bearer: &Bearer) -> Result<(Link, Vec<Action>), Ended> {
+    let channel = endpoint(port)
+        .connect()
         .await
-    {
-        Ok(response) => Some((channel, response.into_inner())),
+        .map_err(|_| Ended::Unreachable)?;
+    let link = Link::new(channel, bearer.clone());
+    match list_actions(&link).await {
+        Ok(actions) => Ok((link, actions)),
+        Err(status) if status.code() == Code::Unauthenticated => Err(Ended::Refused),
         Err(status) => {
-            log(format!("telemetry: stream refused: {}", status.message()));
-            None
+            log(format!("telemetry: refused: {status}"));
+            Err(Ended::Unreachable)
         }
     }
 }
@@ -335,17 +510,20 @@ async fn open_stream(
 async fn stream_once(
     app: &AppHandle,
     port: u16,
+    bearer: &Bearer,
     generation: u64,
     cancelled: &mut watch::Receiver<bool>,
 ) -> Ended {
     // Bounded, and given up as soon as the stream is cancelled: a game that
     // takes the connection without answering would hold this task forever.
     let opened = tokio::select! {
-        opened = tokio::time::timeout(CALL_TIMEOUT, open_stream(port)) => opened,
+        opened = tokio::time::timeout(CALL_TIMEOUT, open_link(port, bearer)) => opened,
         _ = cancelled.changed() => return Ended::Cancelled,
     };
-    let Ok(Some((channel, mut stream))) = opened else {
-        return Ended::Unreachable;
+    let (link, actions) = match opened {
+        Ok(Ok(opened)) => opened,
+        Ok(Err(ended)) => return ended,
+        Err(_) => return Ended::Unreachable,
     };
 
     // Told to stop while connecting: this connection is not the current one.
@@ -354,9 +532,20 @@ async fn stream_once(
         if inner.generation != generation || *cancelled.borrow() {
             return Ended::Cancelled;
         }
-        inner.channel = Some(channel);
+        inner.link = Some(link.clone());
+        inner.actions = Some(actions);
     }
     set_connection(app, Connection::Connected);
+
+    let mut client = GameTelemetryServiceClient::new(link);
+    let opened = tokio::select! {
+        opened = client.telemetry_stream(proto::TelemetryStreamRequest {}) => opened,
+        _ = cancelled.changed() => return Ended::Cancelled,
+    };
+    let mut stream = match opened {
+        Ok(response) => response.into_inner(),
+        Err(status) => return ended_by(&status),
+    };
 
     let mut last_emit: Option<Instant> = None;
     let mut pending = false;
@@ -375,7 +564,8 @@ async fn stream_once(
         };
         match next {
             Ok(Some(frame)) => {
-                for event in record(app, frame) {
+                let events = lock(app).snapshot.absorb(frame, now_ms());
+                for event in events {
                     let _ = app.emit(GAME_EVENT, &event);
                 }
                 if last_emit.is_none_or(|at| at.elapsed() >= EMIT_INTERVAL) {
@@ -387,52 +577,20 @@ async fn stream_once(
                 }
             }
             Ok(None) => return Ended::Closed,
-            Err(status) => {
-                log(format!("telemetry: stream ended: {}", status.message()));
-                return Ended::Closed;
-            }
+            Err(status) => return ended_by(&status),
         }
     }
 }
 
-/// Keeps what `frame` carries; returns its game events.
-fn record(app: &AppHandle, frame: proto::TelemetryStreamResponse) -> Vec<GameEvent> {
-    let received_at = now_ms();
-    let mut inner = lock(app);
-    let snapshot = &mut inner.snapshot;
-    if let Some(actor) = frame.actor {
-        snapshot.actor = Some(Stamped {
-            received_at,
-            data: actor,
-        });
+/// Why the game ended the stream: it does so when the player makes a new
+/// passphrase.
+fn ended_by(status: &RpcStatus) -> Ended {
+    log(format!("telemetry: stream ended: {status}"));
+    if status.code() == Code::Unauthenticated {
+        Ended::Refused
+    } else {
+        Ended::Closed
     }
-    if let Some(state) = frame.vehicle.and_then(|vehicle| vehicle.state) {
-        snapshot.vehicle = Some(Stamped {
-            received_at,
-            data: state,
-        });
-    }
-    if let Some(weapons) = frame.weapons {
-        snapshot.weapons = Some(Stamped {
-            received_at,
-            data: weapons,
-        });
-    }
-    let events: Vec<GameEvent> = frame
-        .events
-        .map(|events| events.events)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|event| event.r#type != 0)
-        .map(|event| GameEvent {
-            kind: event.r#type,
-            received_at,
-        })
-        .collect();
-    snapshot.events.extend(events.iter().cloned());
-    let overflow = snapshot.events.len().saturating_sub(MAX_EVENTS);
-    snapshot.events.drain(..overflow);
-    events
 }
 
 fn emit_frame(app: &AppHandle) {
@@ -525,28 +683,22 @@ pub fn is_dangerous(action: &str) -> bool {
     DANGEROUS_ACTIONS.contains(&action.as_str()) || WORDS.iter().any(|word| action.contains(word))
 }
 
-fn client(app: &AppHandle) -> Result<GameTelemetryServiceClient<Channel>, String> {
+fn client(app: &AppHandle) -> Result<GameTelemetryServiceClient<Link>, String> {
     lock(app)
-        .channel
+        .link
         .clone()
         .map(GameTelemetryServiceClient::new)
         .ok_or_else(|| "notConnected".to_string())
 }
 
-#[tauri::command]
-pub async fn telemetry_actions(app: AppHandle) -> Result<Vec<Action>, String> {
-    if let Some(actions) = lock(&app).actions.clone() {
-        return Ok(actions);
-    }
-    let mut client = client(&app)?;
-    let mut request = tonic::Request::new(proto::ListTriggerableActionsRequest {});
+/// The actions the game lets a client trigger, by category.
+async fn list_actions(link: &Link) -> Result<Vec<Action>, RpcStatus> {
+    let mut request = Request::new(proto::ListTriggerableActionsRequest {});
     request.set_timeout(CALL_TIMEOUT);
-    let response = client
+    let mut actions: Vec<Action> = GameTelemetryServiceClient::new(link.clone())
         .list_triggerable_actions(request)
-        .await
-        .map_err(|status| status.message().to_string())?
-        .into_inner();
-    let mut actions: Vec<Action> = response
+        .await?
+        .into_inner()
         .actions
         .into_iter()
         .map(|action| Action {
@@ -561,8 +713,15 @@ pub async fn telemetry_actions(app: AppHandle) -> Result<Vec<Action>, String> {
             .cmp(&b.category)
             .then_with(|| a.name.cmp(&b.name))
     });
-    lock(&app).actions = Some(actions.clone());
     Ok(actions)
+}
+
+#[tauri::command]
+pub fn telemetry_actions(app: AppHandle) -> Result<Vec<Action>, String> {
+    lock(&app)
+        .actions
+        .clone()
+        .ok_or_else(|| "notConnected".to_string())
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -591,7 +750,9 @@ pub async fn telemetry_trigger(
     let mut client = client(&app)?;
     let mut request = tonic::Request::new(proto::TriggerGameActionRequest {
         action_name: action.clone(),
-        hold_ms: hold_ms.map(|hold| hold.min(MAX_HOLD_MS)),
+        hold_ms: hold_ms
+            .filter(|hold| *hold > 0)
+            .map(|hold| hold.min(MAX_HOLD_MS)),
     });
     // The game may answer only once the hold is over.
     request.set_timeout(
@@ -600,7 +761,10 @@ pub async fn telemetry_trigger(
     let response = client
         .trigger_game_action(request)
         .await
-        .map_err(|status| status.message().to_string())?
+        .map_err(|status| {
+            log(format!("telemetry: {action} not triggered: {status}"));
+            "actionRefused".to_string()
+        })?
         .into_inner();
     log(format!(
         "telemetry: triggered {action}: status {}",
@@ -614,10 +778,12 @@ pub async fn telemetry_trigger(
 
 #[tauri::command]
 pub fn telemetry_status(app: AppHandle) -> Status {
+    let has_passphrase = stored_passphrase(&app).is_some();
     let inner = lock(&app);
     Status {
         connection: inner.connection,
         port: PORT.load(Ordering::Relaxed),
+        has_passphrase,
         snapshot: inner.snapshot.clone(),
     }
 }
@@ -628,289 +794,124 @@ pub fn telemetry_sync(app: AppHandle) {
     sync(&app);
 }
 
-/* ------------------------------------------------------------------ */
-/* Turning the service on                                              */
-/* ------------------------------------------------------------------ */
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Build {
-    /// The folder name: `LIVE`, `PTU`, `EPTU`…
-    pub name: String,
-    pub attributes_path: String,
-    /// Whether `GameTelemetryEnabled` is `1` there.
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Activation {
-    pub game_running: bool,
-    /// Whether [`ENV_VAR`] is `1` in the user's environment.
-    pub env_enabled: bool,
-    pub builds: Vec<Build>,
-}
-
-/// The builds next to the one the log is read from that have a profile.
-fn builds(game_dir: &Path) -> Vec<(String, PathBuf)> {
-    let Some(root) = game_dir.parent() else {
-        return Vec::new();
-    };
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return Vec::new();
-    };
-    let mut builds: Vec<(String, PathBuf)> = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().to_string();
-            let path = ATTRIBUTES_PATH
-                .iter()
-                .fold(entry.path(), |path, part| path.join(part));
-            path.is_file().then_some((name, path))
-        })
-        .collect();
-    builds.sort_by(|a, b| a.0.cmp(&b.0));
-    builds
-}
-
-/// The value of `GameTelemetryEnabled` in `xml`, if it is there.
-fn attribute_value(xml: &str) -> Option<String> {
-    let pattern = regex::Regex::new(&format!(
-        r#"<Attr\s+name="{ATTRIBUTE}"\s+value="([^"]*)"\s*/>"#
-    ))
-    .expect("the attribute pattern compiles");
-    pattern
-        .captures(xml)
-        .and_then(|captures| captures.get(1))
-        .map(|value| value.as_str().to_string())
-}
-
-/// `xml` with `GameTelemetryEnabled` set to `1`: the attribute changed where
-/// it is, or added before `</Attributes>`. `None` if the file is not shaped
-/// like the game's.
-pub fn with_telemetry_enabled(xml: &str) -> Option<String> {
-    let pattern = regex::Regex::new(&format!(
-        r#"(<Attr\s+name="{ATTRIBUTE}"\s+value=")[^"]*("\s*/>)"#
-    ))
-    .expect("the attribute pattern compiles");
-    if pattern.is_match(xml) {
-        return Some(pattern.replace(xml, "${1}1${2}").into_owned());
-    }
-    let end = xml.rfind("</Attributes>")?;
-    // The game indents its attributes by one space and ends each with a line
-    // break: the new one is written the same way.
-    let newline = if xml.contains("\r\n") { "\r\n" } else { "\n" };
-    let before = &xml[..end];
-    let separator = if before.ends_with('\n') { "" } else { newline };
-    Some(format!(
-        "{before}{separator} <Attr name=\"{ATTRIBUTE}\" value=\"1\"/>{newline}{}",
-        &xml[end..]
-    ))
-}
-
-/// Whether Star Citizen is running: it rewrites `attributes.xml` when it
-/// exits, which would undo a change made meanwhile.
-#[cfg(windows)]
-fn game_running() -> bool {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new("tasklist")
-        .args([
-            "/FI",
-            &format!("IMAGENAME eq {GAME_EXECUTABLE}"),
-            "/NH",
-            "/FO",
-            "CSV",
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map(|output| {
-            String::from_utf8_lossy(&output.stdout)
-                .to_ascii_lowercase()
-                .contains(&GAME_EXECUTABLE.to_ascii_lowercase())
-        })
-        .unwrap_or(false)
-}
-
-#[cfg(not(windows))]
-fn game_running() -> bool {
-    false
-}
-
-/// The value of `name` in the user's environment as stored, not as this
-/// process inherited it: one set after the app started is seen too.
-#[cfg(windows)]
-fn user_env_value(name: &str) -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let output = std::process::Command::new("reg")
-        .args(["query", r"HKCU\Environment", "/v", name])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    reg_value(&String::from_utf8_lossy(&output.stdout), name)
-}
-
-#[cfg(not(windows))]
-fn user_env_value(name: &str) -> Option<String> {
-    std::env::var(name).ok()
-}
-
-/// The value on the line of `name` in what `reg query` printed:
-/// `    NAME    REG_SZ    1`.
-fn reg_value(output: &str, name: &str) -> Option<String> {
-    output.lines().find_map(|line| {
-        let mut parts = line.split_whitespace();
-        if !parts.next()?.eq_ignore_ascii_case(name) {
-            return None;
-        }
-        parts.next()?.starts_with("REG_").then_some(())?;
-        Some(parts.collect::<Vec<_>>().join(" "))
-    })
-}
-
-fn env_enabled() -> bool {
-    user_env_value(ENV_VAR).is_some_and(|value| value.trim() == "1")
-}
-
-/// Sets [`ENV_VAR`] to `1` for the user, with `setx`, which also tells the
-/// running programs that the environment changed.
-#[cfg(windows)]
-fn set_user_env() -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let output = std::process::Command::new("setx")
-        .args([ENV_VAR, "1"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(|error| error.to_string())?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
-    }
-}
-
-#[cfg(not(windows))]
-fn set_user_env() -> Result<(), String> {
-    Err("unsupported".to_string())
-}
-
-/// Off the main thread: `tasklist` takes a moment.
-#[tauri::command]
-pub async fn telemetry_activation(app: AppHandle) -> Result<Activation, String> {
-    tauri::async_runtime::spawn_blocking(move || activation(&app))
-        .await
-        .map_err(|error| error.to_string())
-}
-
-fn activation(app: &AppHandle) -> Activation {
-    let game_dir = crate::game_log::game_dir(app);
-    Activation {
-        game_running: game_running(),
-        env_enabled: env_enabled(),
-        builds: builds(&game_dir)
-            .into_iter()
-            .map(|(name, path)| Build {
-                enabled: std::fs::read_to_string(&path)
-                    .ok()
-                    .and_then(|xml| attribute_value(&xml))
-                    .is_some_and(|value| value.trim() == "1"),
-                attributes_path: path.display().to_string(),
-                name,
-            })
-            .collect(),
-    }
-}
-
-/// Sets `GameTelemetryEnabled` in the `attributes.xml` of the build `name`,
-/// after a copy of the file next to it. Refused while the game runs.
-#[tauri::command]
-pub async fn telemetry_enable_in_game(app: AppHandle, build: String) -> Result<Activation, String> {
-    tauri::async_runtime::spawn_blocking(move || enable_in_game(&app, &build))
-        .await
-        .map_err(|error| error.to_string())?
-}
-
-fn enable_in_game(app: &AppHandle, build: &str) -> Result<Activation, String> {
-    if game_running() {
-        return Err("gameRunning".to_string());
-    }
-    let game_dir = crate::game_log::game_dir(app);
-    let (_, path) = builds(&game_dir)
-        .into_iter()
-        .find(|(name, _)| *name == build)
-        .ok_or_else(|| "buildNotFound".to_string())?;
-    let xml = std::fs::read_to_string(&path).map_err(|error| error.to_string())?;
-    if attribute_value(&xml).is_some_and(|value| value.trim() == "1") {
-        return Ok(activation(app));
-    }
-    let updated = with_telemetry_enabled(&xml).ok_or_else(|| "unexpectedFile".to_string())?;
-    let backup = path.with_file_name(format!("attributes.xml.nexus-{}.bak", now_ms() / 1000));
-    std::fs::copy(&path, &backup).map_err(|error| error.to_string())?;
-    std::fs::write(&path, updated).map_err(|error| error.to_string())?;
-    log(format!(
-        "telemetry: enabled in {} (copy kept as {})",
-        path.display(),
-        backup.display()
-    ));
-    Ok(activation(app))
-}
-
-/// Sets [`ENV_VAR`] for the user, on the player's click. The RSI Launcher
-/// must be restarted to pass it on to the game.
-#[tauri::command]
-pub async fn telemetry_enable_env(app: AppHandle) -> Result<Activation, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        if !env_enabled() {
-            set_user_env()?;
-            log(format!("telemetry: {ENV_VAR}=1 set for the user"));
-        }
-        Ok(activation(&app))
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn reads_a_value_from_reg_query() {
-        let output = "\r\nHKEY_CURRENT_USER\\Environment\r\n    GRPC_CLIENT_SERVER_ENABLED    REG_SZ    1\r\n\r\n";
-        assert_eq!(reg_value(output, ENV_VAR).as_deref(), Some("1"));
-        assert_eq!(reg_value(output, "OTHER"), None);
-        assert_eq!(reg_value("HKEY_CURRENT_USER\\Environment", ENV_VAR), None);
+    fn frame(sequence: u64) -> proto::TelemetryStreamResponse {
+        proto::TelemetryStreamResponse {
+            header: Some(proto::FrameHeader {
+                sequence,
+                game_time_unix_ms: 0,
+            }),
+            ..Default::default()
+        }
+    }
+
+    fn tracking(
+        sequence: u64,
+        revision: u32,
+        title: Option<&str>,
+    ) -> proto::TelemetryStreamResponse {
+        proto::TelemetryStreamResponse {
+            actor: Some(proto::ActorFrame {
+                state: Some(proto::ActorState {
+                    tracked_contract: Some(proto::ActorContract {
+                        revision,
+                        details: title.map(|title| proto::ContractDetails {
+                            title: title.into(),
+                            ..Default::default()
+                        }),
+                    }),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..frame(sequence)
+        }
     }
 
     #[test]
-    fn adds_the_attribute_before_the_end() {
-        let xml = "<Attributes Version=\"1\">\r\n <Attr name=\"AutoZoomOnSelectedTarget\" value=\"1\"/>\r\n</Attributes>\r\n";
+    fn a_part_the_game_stops_sending_is_over() {
+        let mut snapshot = Snapshot::default();
+        let mut seated = frame(1);
+        seated.vehicle = Some(proto::VehicleFrame {
+            state: Some(proto::VehicleState::default()),
+        });
+        snapshot.absorb(seated, 10);
+        assert!(snapshot.vehicle.is_some());
+        snapshot.absorb(frame(2), 20);
+        assert!(snapshot.vehicle.is_none());
+    }
+
+    #[test]
+    fn a_frame_sent_again_changes_nothing() {
+        let mut snapshot = Snapshot::default();
+        let mut dead = frame(7);
+        dead.game = Some(proto::GameFrame::default());
+        dead.events = Some(proto::EventsFrame {
+            events: vec![proto::GameEvent { r#type: 2 }],
+        });
+        assert_eq!(snapshot.absorb(dead.clone(), 10).len(), 1);
+        assert!(snapshot.absorb(dead, 20).is_empty());
+        assert_eq!(snapshot.events.len(), 1);
+        assert_eq!(snapshot.game.unwrap().received_at, 10);
+    }
+
+    #[test]
+    fn the_contract_is_kept_between_its_revisions() {
+        let mut snapshot = Snapshot::default();
+        let title = |snapshot: &Snapshot| snapshot.contract.as_ref().map(|c| c.title.clone());
+        snapshot.absorb(tracking(1, 3, Some("Cargo Haul")), 0);
+        snapshot.absorb(tracking(2, 3, None), 0);
+        assert_eq!(title(&snapshot).as_deref(), Some("Cargo Haul"));
+        snapshot.absorb(tracking(3, 4, Some("Bounty")), 0);
+        assert_eq!(title(&snapshot).as_deref(), Some("Bounty"));
+        snapshot.absorb(frame(4), 0);
+        assert_eq!(title(&snapshot), None);
+    }
+
+    #[test]
+    fn the_end_of_a_session_keeps_only_the_events() {
+        let mut snapshot = Snapshot::default();
+        let mut spawned = tracking(1, 1, Some("Cargo Haul"));
+        spawned.events = Some(proto::EventsFrame {
+            events: vec![proto::GameEvent { r#type: 1 }],
+        });
+        snapshot.absorb(spawned, 0);
+        snapshot.end_session();
+        assert!(snapshot.actor.is_none() && snapshot.contract.is_none());
+        assert!(snapshot.sequence.is_none());
+        assert_eq!(snapshot.events.len(), 1);
+    }
+
+    #[test]
+    fn reads_a_pasted_passphrase() {
         assert_eq!(
-            with_telemetry_enabled(xml).unwrap(),
-            "<Attributes Version=\"1\">\r\n <Attr name=\"AutoZoomOnSelectedTarget\" value=\"1\"/>\r\n <Attr name=\"GameTelemetryEnabled\" value=\"1\"/>\r\n</Attributes>\r\n"
+            parse_passphrase("  pilot-vanguard-missile\n").unwrap(),
+            Some("pilot-vanguard-missile".to_string())
         );
+        assert_eq!(parse_passphrase(" \t ").unwrap(), None);
+        assert!(parse_passphrase("pilot-v\u{e4}nguard").is_err());
+        assert!(parse_passphrase(&"a".repeat(MAX_PASSPHRASE)).is_ok());
+        assert!(parse_passphrase(&"a".repeat(MAX_PASSPHRASE + 1)).is_err());
     }
 
     #[test]
-    fn turns_an_existing_attribute_on() {
-        let xml =
-            "<Attributes>\n <Attr name=\"GameTelemetryEnabled\" value=\"0\"/>\n</Attributes>\n";
-        let updated = with_telemetry_enabled(xml).unwrap();
+    fn every_call_carries_the_passphrase() {
+        let request = Bearer::new("a b").unwrap().call(Request::new(())).unwrap();
+        let sent = request.metadata().get("authorization").unwrap();
+        assert_eq!(sent.to_str().unwrap(), "Bearer a b");
+        assert!(sent.is_sensitive());
+    }
+
+    #[test]
+    fn a_new_passphrase_in_the_game_ends_the_stream_for_good() {
         assert_eq!(
-            updated,
-            "<Attributes>\n <Attr name=\"GameTelemetryEnabled\" value=\"1\"/>\n</Attributes>\n"
+            ended_by(&RpcStatus::unauthenticated("new passphrase")),
+            Ended::Refused
         );
-        assert_eq!(attribute_value(&updated).as_deref(), Some("1"));
-    }
-
-    #[test]
-    fn refuses_a_file_it_does_not_know() {
-        assert_eq!(with_telemetry_enabled("<Other/>"), None);
+        assert_eq!(ended_by(&RpcStatus::unavailable("bye")), Ended::Closed);
     }
 
     #[test]

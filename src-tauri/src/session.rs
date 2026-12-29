@@ -25,14 +25,14 @@ pub(crate) fn open_session(stored: String) -> Option<String> {
 }
 
 #[cfg(windows)]
-fn seal(cookie: &str) -> Result<String, String> {
+pub(crate) fn seal(cookie: &str) -> Result<String, String> {
     let sealed = dpapi::protect(cookie.as_bytes()).map_err(|e| e.to_string())?;
     let hex: String = sealed.iter().map(|byte| format!("{byte:02x}")).collect();
     Ok(format!("{SEALED_PREFIX}{hex}"))
 }
 
 #[cfg(not(windows))]
-fn seal(cookie: &str) -> Result<String, String> {
+pub(crate) fn seal(cookie: &str) -> Result<String, String> {
     Ok(cookie.to_string())
 }
 

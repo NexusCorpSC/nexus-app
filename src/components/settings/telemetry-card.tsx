@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "use-intl";
-import { Badge, Button, Card, Modal } from "@/components/ui";
+import { Badge, Button, Card, Input } from "@/components/ui";
 import {
   SettingsCardTitle,
   SettingsError,
@@ -12,25 +12,17 @@ import {
   setTelemetryEnabled,
 } from "@/lib/settings";
 import {
-  enableTelemetryEnv,
-  enableTelemetryInGame,
-  getTelemetryActivation,
+  setTelemetryPassphrase,
   syncTelemetry,
   telemetryErrorCode,
-  type Activation,
 } from "@/lib/telemetry";
 import { useTelemetry } from "@/hooks/use-telemetry";
 import { TelemetryBadge } from "@/components/telemetry/telemetry-panel";
 
-const ENV_VAR = "GRPC_CLIENT_SERVER_ENABLED";
-/** The same, for a player who would rather do it themselves. */
-const ENV_COMMAND = `[Environment]::SetEnvironmentVariable('${ENV_VAR}','1','User')`;
-
 /**
- * The game's telemetry: whether the app listens to it, and the switch in the
- * game's `attributes.xml` that turns the service on — written only on a
- * click, with the game closed, after a copy of the file — and the user
- * environment variable the game needs as well.
+ * The game's telemetry: whether the app listens to it, how to turn it on in
+ * the game's own options, and the passphrase the game asks of every client.
+ * The passphrase goes to Rust, which stores it encrypted, and never comes back.
  */
 export function TelemetrySettingsCard() {
   const t = useTranslations("SettingsGame.telemetry");
@@ -38,26 +30,18 @@ export function TelemetrySettingsCard() {
   const telemetry = useTelemetry();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [autoDown, setAutoDown] = useState<boolean | null>(null);
-  const [activation, setActivation] = useState<Activation | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [passphrase, setPassphrase] = useState("");
+  // `null`: nothing saved from here yet, what Rust says holds.
+  const [stored, setStored] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  const [envDone, setEnvDone] = useState(false);
 
-  const refresh = useCallback(() => {
-    void getTelemetryActivation()
-      .then(setActivation)
-      .catch((cause) =>
-        console.error("cannot read the game's attributes", cause),
-      );
-  }, []);
+  const hasPassphrase = stored ?? telemetry.hasPassphrase;
 
   useEffect(() => {
     void getTelemetryEnabled().then(setEnabled);
     void getSquadAutoDown().then(setAutoDown);
-    refresh();
-  }, [refresh]);
+  }, []);
 
   async function toggle(next: boolean) {
     setEnabled(next);
@@ -70,39 +54,24 @@ export function TelemetrySettingsCard() {
     await setSquadAutoDown(next);
   }
 
-  function describe(cause: unknown) {
-    const code = telemetryErrorCode(cause);
-    return code ? errors(code) : String(cause);
-  }
-
-  async function activate(build: string) {
+  async function save(next: string) {
     setBusy(true);
     setError(null);
-    setDone(null);
     try {
-      setActivation(await enableTelemetryInGame(build));
-      setDone(build);
+      await setTelemetryPassphrase(next);
+      setStored(next !== "");
+      setPassphrase("");
     } catch (cause) {
-      setError(describe(cause));
-      refresh();
+      const code = telemetryErrorCode(cause);
+      setError(code ? errors(code) : String(cause));
     } finally {
       setBusy(false);
     }
   }
 
-  async function enableEnv() {
-    setBusy(true);
-    setError(null);
-    setEnvDone(false);
-    try {
-      setActivation(await enableTelemetryEnv());
-      setEnvDone(true);
-    } catch (cause) {
-      setError(describe(cause));
-      refresh();
-    } finally {
-      setBusy(false);
-    }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (passphrase.trim()) void save(passphrase.trim());
   }
 
   return (
@@ -147,124 +116,59 @@ export function TelemetrySettingsCard() {
           <div className="font-display text-[11px] font-semibold tracking-[0.12em] text-nexus-muted uppercase">
             {t("inGame")}
           </div>
-          {activation === null ? null : (
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                <span className="text-nexus-muted">{t("envTitle")}</span>
-                <span className="font-mono text-nexus-bright">{ENV_VAR}</span>
-                {activation.envEnabled ? (
-                  <Badge tone="success">{t("enabled")}</Badge>
-                ) : (
-                  <>
-                    <Badge>{t("notEnabled")}</Badge>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void enableEnv()}
-                    >
-                      {t("envSet")}
-                    </Button>
-                  </>
-                )}
-              </div>
-              <p className="text-xs text-nexus-muted">{t("envHint")}</p>
-              {!activation.envEnabled ? (
-                <p className="break-all font-mono text-xs text-nexus-dim select-text">
-                  {t("envManual", { command: ENV_COMMAND })}
-                </p>
-              ) : null}
-              {envDone ? (
-                <p role="status" className="text-xs text-emerald-200">
-                  {t("envDone")}
-                </p>
-              ) : null}
-            </div>
-          )}
-          {activation === null ? null : activation.builds.length === 0 ? (
-            <p className="text-xs text-nexus-muted">{t("noBuild")}</p>
-          ) : (
-            <ul className="space-y-2">
-              {activation.builds.map((build) => (
-                <li
-                  key={build.name}
-                  className="flex flex-wrap items-center gap-2 text-[13px]"
-                >
-                  <span className="font-mono text-nexus-bright">
-                    {build.name}
-                  </span>
-                  {build.enabled ? (
-                    <Badge tone="success">{t("enabled")}</Badge>
-                  ) : (
-                    <>
-                      <Badge>{t("notEnabled")}</Badge>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy || activation.gameRunning}
-                        onClick={() => setConfirming(build.name)}
-                      >
-                        {t("activate")}
-                      </Button>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {activation?.gameRunning ? (
-            <p className="text-xs text-amber-200">{t("gameRunning")}</p>
-          ) : null}
-          {done ? (
-            <p role="status" className="text-xs text-emerald-200">
-              {t("done", { build: done })}
-            </p>
-          ) : null}
-          {error ? <SettingsError>{error}</SettingsError> : null}
-          <div className="flex justify-end">
-            <Button type="button" size="sm" variant="ghost" onClick={refresh}>
-              {t("refresh")}
-            </Button>
-          </div>
+          <ol className="list-decimal space-y-1 pl-5 text-[13px] text-nexus-soft">
+            <li>{t("steps.open")}</li>
+            <li>{t("steps.enable")}</li>
+            <li>{t("steps.actions")}</li>
+            <li>{t("steps.passphrase")}</li>
+          </ol>
         </div>
-      </div>
 
-      <Modal
-        open={confirming !== null}
-        title={t("confirmTitle", { build: confirming ?? "" })}
-        onClose={() => setConfirming(null)}
-        footer={
-          <div className="flex w-full justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConfirming(null)}
+        <form className="space-y-2" onSubmit={submit}>
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="telemetry-passphrase"
+              className="text-[13px] text-nexus-bright"
             >
-              {t("cancel")}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                const build = confirming;
-                setConfirming(null);
-                if (build) void activate(build);
-              }}
-            >
-              {t("confirm")}
-            </Button>
+              {t("passphrase")}
+            </label>
+            {telemetry.connection === "unauthorized" ? (
+              <Badge tone="warning">{t("passphraseRefused")}</Badge>
+            ) : hasPassphrase ? (
+              <Badge tone="success">{t("passphraseStored")}</Badge>
+            ) : null}
           </div>
-        }
-      >
-        <div className="space-y-2 text-[13.5px] text-nexus-soft">
-          <p>{t("confirmBody")}</p>
-          <p className="break-all font-mono text-xs text-nexus-muted">
-            {activation?.builds.find((build) => build.name === confirming)
-              ?.attributesPath ?? ""}
-          </p>
-        </div>
-      </Modal>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              id="telemetry-passphrase"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={passphrase}
+              placeholder={
+                hasPassphrase ? t("passphraseReplace") : t("passphrasePaste")
+              }
+              onChange={(event) => setPassphrase(event.target.value)}
+              className="min-w-0 flex-1"
+            />
+            <Button type="submit" disabled={busy || !passphrase.trim()}>
+              {t("save")}
+            </Button>
+            {hasPassphrase ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void save("")}
+              >
+                {t("forget")}
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-xs text-nexus-muted">{t("passphraseHint")}</p>
+          {error ? <SettingsError>{error}</SettingsError> : null}
+        </form>
+      </div>
     </Card>
   );
 }

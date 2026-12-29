@@ -1,20 +1,27 @@
 {
   "title": "Game telemetry",
-  "description": "What Star Citizen says about your character and your ship, live, and the actions the app can trigger in game. Nothing leaves your PC, except what you ask Nexus Chat.",
+  "description": "What Star Citizen says about your character and your ship, live, and the actions the app can trigger in game. Nothing leaves your PC, except what you ask Nexus Chat and your \"down\" status in the squad (can be turned off).",
   "status": {
     "disabled": "Disabled",
     "waiting": "Waiting for the game",
     "live": "Live",
-    "noCharacter": "Connected, no character"
+    "noCharacter": "Connected, no character",
+    "needsPassphrase": "Passphrase needed",
+    "unauthorized": "Passphrase refused",
+    "menu": "Connected, in the menu",
+    "loading": "Connected, loading"
   },
   "empty": {
     "disabled": "Telemetry is disabled in the settings.",
-    "waiting": "The game is not running, or its telemetry is not enabled.",
-    "noCharacter": "Connected to the game. Data comes in as soon as a character is in game."
+    "waiting": "The game is not running, or its telemetry is not enabled in its options.",
+    "noCharacter": "Connected to the game. Data comes in as soon as a character is in game.",
+    "passphrase": "The passphrase of the game's telemetry is missing: paste it in the settings."
   },
   "help": {
     "disabled": "Telemetry is disabled.",
-    "waiting": "No telemetry service answers on 127.0.0.1:{port}. Start the game after enabling GameTelemetryEnabled and the GRPC_CLIENT_SERVER_ENABLED variable (Settings › Game).",
+    "waiting": "No telemetry service answers on 127.0.0.1:{port}. Start the game and set Game Telemetry to Yes in its options (Comms, FOIP, VR & Head Tracking).",
+    "needsPassphrase": "Turn on Game Telemetry in the game's options, then paste its passphrase in the app's settings.",
+    "unauthorized": "The game refused the passphrase. Copy it again from its options and paste it in the app's settings.",
     "settings": "Open the settings"
   },
   "home": {
@@ -35,7 +42,12 @@
     "atmosphere": "Atmosphere",
     "breathable": "Breathable",
     "notBreathable": "Not breathable",
-    "seat": "Seat"
+    "seat": "Seat",
+    "crimeStat": "CrimeStat {level}",
+    "location": "Location",
+    "armistice": "Armistice zone",
+    "jurisdiction": "Jurisdiction",
+    "operatorMode": "Seat mode"
   },
   "vehicle": {
     "title": "Ship",
@@ -57,7 +69,9 @@
     "bpm": "{value} bpm",
     "ms": "{value} m/s",
     "m": "{value} m",
-    "degrees": "{value}°"
+    "degrees": "{value}°",
+    "km": "{value} km",
+    "milliseconds": "{value} ms"
   },
   "locomotion": {
     "onFoot": "On foot",
@@ -69,6 +83,17 @@
     "gunner": "Gunner",
     "crew": "Crew"
   },
+  "operatorMode": {
+    "flight": "Flight",
+    "combat": "Combat",
+    "turret": "Turret",
+    "missile": "Missiles",
+    "scanning": "Scanning",
+    "mining": "Mining",
+    "quantum": "Quantum",
+    "refuel": "Refueling",
+    "salvage": "Salvage"
+  },
   "masterMode": {
     "navigation": "NAV",
     "scm": "SCM",
@@ -79,6 +104,28 @@
     "deploying": "Deploying",
     "deployed": "Deployed",
     "retracting": "Retracting"
+  },
+  "quantumTravel": {
+    "destination": "Quantum destination",
+    "unknown": "Unknown",
+    "aligning": "Aligning",
+    "traveling": "Traveling",
+    "spool": "Spooling",
+    "calibration": "Calibration",
+    "eta": "Arrival in",
+    "remaining": "Distance left"
+  },
+  "contract": {
+    "title": "Tracked contract",
+    "progress": "Objectives {done}/{total}",
+    "timeLeft": "{time} left"
+  },
+  "debug": {
+    "title": "Performance",
+    "fps": "FPS",
+    "ping": "Ping",
+    "serverFps": "Server FPS",
+    "shard": "Shard"
   },
   "events": {
     "title": "Events",
@@ -94,7 +141,7 @@
   },
   "actions": {
     "title": "Game actions",
-    "hint": "Each action runs on click. High-impact ones (eject, self-destruct, emergency exit, power or shields off, quantum drive, landing gear, opening the doors) ask for confirmation. For a held action, enter a duration in seconds.",
+    "hint": "Each action runs on click. High-impact ones (eject, self-destruct, emergency exit, power or shields off, quantum drive, landing gear, opening the doors) ask for confirmation. For a held action, enter a duration in seconds. The game only takes them if Game Telemetry Actions is set to Yes in its options.",
     "notConnected": "Actions are available once the app is connected to the game.",
     "loading": "Loading actions…",
     "loadError": "The list of actions could not be read.",
@@ -108,7 +155,8 @@
     "confirmTitle": "Trigger this action?",
     "confirmBody": "This action has a strong effect in game. It will be triggered right away.",
     "cancel": "Cancel",
-    "confirm": "Trigger"
+    "confirm": "Trigger",
+    "off": "The game offers no action. Set Game Telemetry Actions to Yes in its options."
   },
   "triggerStatus": {
     "ok": "Triggered.",
@@ -117,13 +165,12 @@
     "rateLimited": "Too many actions in a row, try again in a moment.",
     "failed": "The game could not trigger the action.",
     "holdNotAllowed": "This action cannot be held.",
-    "filtered": "The game refuses this action."
+    "filtered": "The game is blocking this action for now (menu, cutscene…)."
   },
   "errors": {
     "notConnected": "The app is not connected to the game.",
     "confirmationRequired": "This action needs a confirmation.",
-    "gameRunning": "Close Star Citizen first: it rewrites this file when it exits.",
-    "buildNotFound": "Game build not found.",
-    "unexpectedFile": "attributes.xml is not shaped as expected: nothing was changed."
+    "passphraseInvalid": "This passphrase is not shaped as expected: 128 characters at most, without accents.",
+    "actionRefused": "The game refused the call. Check that Game Telemetry Actions is set to Yes in its options."
   }
 }
