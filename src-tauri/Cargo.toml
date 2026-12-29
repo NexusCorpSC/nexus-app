@@ -1,6 +1,6 @@
 [package]
 name = "nexus-app"
-version = "0.69.0"
+version = "0.69.1"
 description = "Desktop client for Nexus Tools"
 authors = ["Nexus Corp"]
 edition = "2021"
@@ -65,6 +65,8 @@ xcap = "0.9.11"
 # from Rust so a hidden overlay or the game holding the focus cannot stop it.
 cpal = "0.18.2"
 windows = { version = "0.101.0", features = [
+    # Whether the app comes from the Microsoft Store (`src/store.rs`).
+    "ApplicationModel",
     "Foundation",
     "Globalization",
     "Graphics_Imaging",

@@ -38,91 +38,94 @@ la voit passer**.
 
 ## Microsoft Store
 
-Le Store se soumet un installeur **différent** de celui des releases GitHub, d'où
-un mode de build à part :
+Le Store reçoit un paquet **MSIX**, qu'il [signe lui-même](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements#code-signing-for-microsoft-store-submissions)
+une fois certifié. Un `.exe` devrait, lui, être signé avec notre propre
+certificat. Les installeurs des releases GitHub ne changent pas.
 
 ```bash
 npm run tauri:build:store
 ```
 
-Il compile le binaire sans l'empaqueter (`tauri build --no-bundle`), puis
-l'empaquette avec `src-tauri/tauri.microsoftstore.conf.json` par-dessus la
-configuration normale (`tauri bundle --config …`). Le fichier à téléverser est
-`src-tauri/target/release/bundle/nsis/Nexus App_<version>_x64-setup.exe`.
+La commande compile le binaire (`tauri build --no-bundle`), puis
+`scripts/msix.ps1` l'empaquette avec les outils du SDK Windows, Tauri ne sachant
+pas produire de MSIX. Le fichier à téléverser est
+`src-tauri/target/release/bundle/msix/Nexus-App_<version>_x64.msix`. Il n'est
+**pas signé** : Windows refuse donc de l'installer d'un double-clic. Pour
+l'essayer sur son poste, activer le mode développeur de Windows puis :
 
-Ce que change l'overlay, et pourquoi :
+```powershell
+Add-AppxPackage -Register src-tauri\target\release\bundle\msix\layout\AppxManifest.xml
+```
 
-| Réglage                             | Raison                                                        |
-| ----------------------------------- | ------------------------------------------------------------- |
-| `windows.webviewInstallMode.type: "offlineInstaller"` | exigence du Store : l'installeur embarque WebView2 au lieu de le télécharger |
-| `targets: ["nsis"]`                 | une soumission ne porte qu'un installeur ; NSIS est celui que l'application sait déjà relancer |
+| Fichier de `src-tauri/msix` | Rôle |
+| --- | --- |
+| `identity.json`    | l'identité donnée par Partner Center |
+| `AppxManifest.xml` | le modèle du manifeste : langues, capacités, version minimale de Windows |
+| `assets/`          | les icônes, par taille et par échelle |
+| `priconfig.xml`    | l'index de ces icônes |
 
-L'installeur passe donc d'environ 5 Mo à ~140 Mo : c'est le runtime WebView2
-embarqué, et le workflow refuse un bundle trop léger — un repli silencieux sur le
-bootstrapper produirait un installeur parfaitement fonctionnel, que Partner
-Center rejetterait ensuite.
+### Identité
 
-Le MSI reste possible (`msiexec /quiet` au lieu de `/S`), mais rien ne l'exige
-ici et le choisir demanderait de redéclarer le paramètre silencieux.
+Partner Center attribue l'identité du paquet et refuse tout autre valeur. Elle
+se lit sur la page du produit, **Product management › Product identity**, et se
+recopie telle quelle dans `identity.json` (rien n'y est secret) :
 
-### Ce que demande Partner Center
+| Partner Center | `identity.json` |
+| --- | --- |
+| Package/Identity/Name | `name` |
+| Package/Identity/Publisher (`CN=…`) | `publisher` |
+| Package/Properties/PublisherDisplayName | `publisherDisplayName` |
+| le nom réservé | `displayName` |
 
-- un **compte développeur** Microsoft, à titre individuel ou au nom d'une société ;
-- un produit créé depuis
-  [Apps and Games](https://partner.microsoft.com/en-us/dashboard/apps-and-games/overview)
-  en **« EXE or MSI app »**, avec un nom réservé ;
-- le **paramètre d'installation silencieuse**, à déclarer dans la soumission :
-  `/S` — en **majuscule**, c'est celui de NSIS. Sans lui la soumission est
-  refusée avec « Win32 products must install silently » ;
-- un installeur **signé** (Authenticode). C'est le seul prérequis que le dépôt ne
-  couvre pas encore : il demande un certificat, donc
-  `bundle.windows.certificateThumbprint` (ou `signCommand`) et un secret de plus.
-  À garder dans un overlay privé plutôt que dans `tauri.conf.json`, pour la même
-  raison que `updater.conf.json` : la CI des pull requests n'a pas de certificat.
+Tant que `provisional` vaut `true`, le paquet se construit et se teste, mais la
+CI ne l'attache pas aux releases. Retirer cette ligne avec les vraies valeurs.
 
-Les logos attendus par le Store (`Square*Logo.png`, `StoreLogo.png`) sont déjà
-dans `src-tauri/icons`, écrits par `npm run tauri icon`.
+### Version
 
-### Éditeur
+Le Store refuse une version qui commence par 0 et se réserve le quatrième
+nombre. Le paquet porte donc le premier nombre **plus un** : 0.69.1 devient
+1.69.1.0, et 1.0.0 deviendra 2.0.0.0. L'application, elle, affiche toujours sa
+vraie version.
 
-`bundle.publisher` vaut `"Nexus Corp"`, et pas seulement pour l'affichage : le
-Store refuse un éditeur **identique au nom du produit**. Sans ce réglage, Tauri
-déduit l'éditeur du deuxième segment de l'identifiant (`services.nexus.app`,
-donc « nexus »), ce qui passerait la règle mais n'est le nom de personne.
+### Soumission
 
-### Mises à jour
+- Le produit doit être de type **MSIX or PWA app**. Le type d'un produit ne se
+  change pas dans Partner Center : pour un produit créé en « EXE or MSI app »,
+  il faut le demander au support, ou créer un nouveau produit.
+- `runFullTrust` est une capacité restreinte : la page **Submission options**
+  demande à quoi elle sert. Par exemple : « Desktop (Win32) application built
+  with Tauri. It needs full trust to register global keyboard shortcuts, display
+  overlays above the game, read the game's log file and capture the screen
+  regions chosen by the user for OCR. »
+- L'application utilise le réseau, un compte et le micro : une URL de politique
+  de confidentialité est à fournir.
 
-Elles restent celles de l'application (voir « Mises à jour ») : pour un produit
-EXE/MSI, le Store distribue l'installeur, il ne met rien à jour de lui-même. Une
-copie installée depuis le Store se mettra donc à jour avec l'installeur **en
-ligne** attaché à la release GitHub — sans conséquence, WebView2 étant déjà là.
+### Ce qui change dans l'application
+
+- **Mises à jour** : le Store s'en charge. L'application ne cherche plus de
+  release GitHub, et **Paramètres › Mises à jour** ouvre le Store
+  (`src-tauri/src/store.rs`).
+- **Données** : Windows [redirige les nouveaux fichiers](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes#appdata-operations-on-windows-10-version-1903-and-later)
+  d'`AppData` vers `%LOCALAPPDATA%\Packages\<paquet>\LocalCache`, journal
+  compris, mais continue de lire et d'écrire ceux qui existent déjà. Un joueur
+  qui passe du `.exe` au Store garde donc ses réglages et sa session, à
+  condition de ne pas cocher la suppression des données en désinstallant le
+  `.exe`. Les deux versions peuvent cohabiter : désinstaller l'ancienne évite
+  d'en lancer deux.
+- **WebView2** : un paquet ne peut pas l'installer. Windows 11 l'a toujours, et
+  presque tous les Windows 10 ; sinon l'application le dit et ouvre la page de
+  téléchargement.
 
 ### Ce que fait la CI
 
-`.github/workflows/microsoft-store.yml` rejoue ce build sur les tags `v*` et à la
-demande, et **attache l'installeur à la release du tag**, à côté de celui du
-build normal — mais pas sous le même nom :
+`.github/workflows/microsoft-store.yml` construit le paquet sur les tags `v*`, à
+la demande, et sur les pull requests qui touchent à l'empaquetage. Elle en signe
+une copie avec un certificat jetable, l'installe et vérifie que l'application
+démarre (`scripts/msix-smoke.ps1`).
 
-| Asset de la release                             | Contenu                                            |
-| ----------------------------------------------- | -------------------------------------------------- |
-| `Nexus.App_<version>_x64-setup.exe`             | l'installeur public, qui télécharge WebView2        |
-| `Nexus.App_<version>_x64-microsoft-store.exe`   | celui à soumettre à Partner Center, WebView2 embarqué |
-
-Le renommage n'est pas cosmétique. Le bundler donne le **même** nom aux deux, et
-`release.yml` annonce aux copies déjà installées le premier asset qui se termine
-par `-setup.exe` : sous son nom d'origine, celui du Store remplacerait l'autre
-purement et simplement, et à défaut enverrait 140 Mo de WebView2 embarqué à des
-gens qui l'ont déjà.
-
-Comme `release.yml`, le workflow exige que la release existe et le vérifie
-**avant** de compiler. L'installeur reste par ailleurs publié en artefact
-`nexus-app-microsoft-store` (90 jours) : c'est le seul moyen de le récupérer
-depuis une exécution qui n'a pas de release — pull request ou lancement manuel.
-
-Il tourne enfin sur les pull requests qui touchent le workflow ou l'overlay :
-rien d'autre ne construit cette variante, une erreur dedans ne se découvrirait
-donc qu'au moment du tag. Les autres pull requests gardent le seul build de
-`ci.yml`.
+Le paquet est publié en artefact `nexus-app-microsoft-store` (90 jours) et, pour
+un tag, **attaché à la release**. Comme `release.yml`, le workflow exige que la
+release existe et le vérifie avant de compiler.
 
 ## Mises à jour
 
@@ -130,7 +133,8 @@ L'application interroge la dernière release GitHub au démarrage puis toutes le
 six heures. Si elle annonce une version **supérieure** à celle du binaire en
 cours, une notification le dit ; un clic dessus ouvre **Paramètres → Mises à
 jour**, où l'on voit la version, les notes de release, et un bouton qui
-télécharge et installe. Rien ne s'installe sans ce clic.
+télécharge et installe. Rien ne s'installe sans ce clic. La version du Microsoft
+Store fait exception : c'est lui qui la met à jour.
 
 Ce qui rend la notification nécessaire : la fenêtre principale est presque
 toujours rangée. Elle porte donc une route (`/settings`), et le clic ramène la
