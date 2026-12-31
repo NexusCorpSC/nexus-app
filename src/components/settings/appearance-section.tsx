@@ -8,15 +8,16 @@ import {
   SettingsError,
   SettingsSectionHeader,
 } from "@/components/settings/section-header";
+import { isNewYearSeason } from "@/lib/new-year";
 import { getAppearance, setAppearance } from "@/lib/settings";
 import {
   APPEARANCE_EVENT,
+  CHOOSABLE_THEMES,
   DEFAULT_APPEARANCE,
   MANUFACTURER_NAMES,
-  THEME_IDS,
   THEME_SWATCHES,
   type Appearance,
-  type ThemeId,
+  type ChoosableThemeId,
 } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +55,7 @@ export function AppearanceSection() {
       });
   }
 
-  const themeName = (id: ThemeId) =>
+  const themeName = (id: ChoosableThemeId) =>
     id === "nexus" ? t("nexus") : MANUFACTURER_NAMES[id];
 
   return (
@@ -103,7 +104,7 @@ export function AppearanceSection() {
           {appearance.mode === "ship" ? t("theme.titleShip") : t("theme.titleFixed")}
         </SettingsCardTitle>
         <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-3 lg:grid-cols-4">
-          {THEME_IDS.map((id) => {
+          {CHOOSABLE_THEMES.map((id) => {
             const { accent, tint } = THEME_SWATCHES[id];
             const checked = appearance.theme === id;
             return (
@@ -139,6 +140,9 @@ export function AppearanceSection() {
         <div className="space-y-3 p-4">
           {(
             [
+              ...(isNewYearSeason(Date.now())
+                ? ([["season", appearance.theme !== "nexus"]] as const)
+                : []),
               ["keepLastShip", appearance.mode !== "ship"],
               ["anySeat", appearance.mode !== "ship"],
               ["announce", appearance.mode !== "ship"],

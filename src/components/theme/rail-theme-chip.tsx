@@ -1,34 +1,29 @@
-import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useTranslations } from "use-intl";
-import { isThemeId, MANUFACTURER_NAMES, type ThemeId } from "@/lib/themes";
-
-/** The theme on this window's document, kept in step with it. */
-function useDocumentTheme(): ThemeId {
-  const read = () => {
-    const theme = document.documentElement.dataset.theme;
-    return isThemeId(theme) ? theme : "nexus";
-  };
-  const [theme, setTheme] = useState<ThemeId>(read);
-  useEffect(() => {
-    const observer = new MutationObserver(() => setTheme(read()));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-    return () => observer.disconnect();
-  }, []);
-  return theme;
-}
+import { LampIcon } from "@/components/season/lamp-icon";
+import { useDocumentTheme } from "@/hooks/use-document-theme";
+import { MANUFACTURER_NAMES } from "@/lib/themes";
 
 /**
  * On the rail, the manufacturer whose colours the interface wears, while it
- * is not Nexus's own. A click opens Settings › Appearance.
+ * is not Nexus's own, or the lamp of the new year. A click opens Settings › Appearance.
  */
 export function RailThemeChip() {
   const t = useTranslations("SettingsAppearance");
   const theme = useDocumentTheme();
   if (theme === "nexus") return null;
+  if (theme === "luminalia") {
+    return (
+      <NavLink
+        to="/settings?section=appearance"
+        title={t("seasonChip")}
+        aria-label={t("seasonChip")}
+        className="flex size-8 items-center justify-center rounded-nexus-sm text-nexus-accent-2 transition-colors hover:bg-nexus-accent/10"
+      >
+        <LampIcon className="size-5" />
+      </NavLink>
+    );
+  }
   const name = MANUFACTURER_NAMES[theme];
   return (
     <NavLink

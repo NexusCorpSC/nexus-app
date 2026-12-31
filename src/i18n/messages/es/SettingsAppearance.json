@@ -16,6 +16,8 @@
   },
   "options": {
     "title": "Opciones",
+    "season": "Decoración de Año Nuevo",
+    "seasonHint": "Hasta el 11 de enero, en lugar del tema Nexus. Los colores de la nave que pilotas siguen teniendo prioridad.",
     "keepLastShip": "Mantener el tema de la última nave al salir de ella",
     "keepLastShipHint": "Si no, la interfaz vuelve al tema elegido diez segundos después de dejar el asiento.",
     "anySeat": "Cambiar también en torretas y puestos de tripulación",
@@ -31,5 +33,6 @@
     "body": "A los mandos: {ship}.",
     "undo": "Mantener el tema habitual"
   },
-  "chip": "Colores de {maker}: cambiar la apariencia"
+  "chip": "Colores de {maker}: cambiar la apariencia",
+  "seasonChip": "Decoración de Año Nuevo: cambiar la apariencia"
 }

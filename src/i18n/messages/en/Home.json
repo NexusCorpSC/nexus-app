@@ -2,6 +2,11 @@
   "greeting": "Hello, {name}",
   "welcome": "Welcome",
   "intro": "Everything you need before launching the game, and the windows to keep on top of it.",
+  "season": {
+    "countdown": "{year} in {hours} h {minutes} min {seconds} s",
+    "wishes": "Happy new year {year}!",
+    "wishesTo": "Happy new year {year}, {name}"
+  },
   "overlays": {
     "title": "Overlays",
     "radialHint": "In game, hold <key>{shortcut}</key> for the radial menu",

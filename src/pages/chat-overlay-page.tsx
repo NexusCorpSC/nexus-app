@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { AppWindow, MessageSquarePlus, X } from "lucide-react";
-import nexusLogo from "@/assets/nexus-logo.png";
+import { NexusLogo } from "@/components/nexus-logo";
 import { useAuth } from "@/auth/auth-context";
 import { Button, ErrorState, LoadingState } from "@/components/ui";
 import { ChatAccessPanel } from "@/components/chat/chat-access-panel";
@@ -201,11 +201,7 @@ export default function ChatOverlayPage() {
           mode === "opaque" ? "border-b border-nexus-accent/18" : null,
         )}
       >
-        <img
-          src={nexusLogo}
-          alt=""
-          className="pointer-events-none size-5 shrink-0"
-        />
+        <NexusLogo className="pointer-events-none size-5 shrink-0" />
         <p className="pointer-events-none truncate text-sm font-semibold text-nexus-white">
           {t("title")}
         </p>

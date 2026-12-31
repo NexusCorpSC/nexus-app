@@ -16,6 +16,8 @@
   },
   "options": {
     "title": "Options",
+    "season": "New year dress",
+    "seasonHint": "Until 11 January, instead of the Nexus theme. The colours of the ship you fly still come first.",
     "keepLastShip": "Keep the last ship's theme after leaving it",
     "keepLastShipHint": "Otherwise, the interface goes back to the chosen theme ten seconds after leaving the seat.",
     "anySeat": "Switch at turrets and crew stations too",
@@ -31,5 +33,6 @@
     "body": "At the controls: {ship}.",
     "undo": "Keep the usual theme"
   },
-  "chip": "{maker} colours: change the appearance"
+  "chip": "{maker} colours: change the appearance",
+  "seasonChip": "New year dress: change the appearance"
 }

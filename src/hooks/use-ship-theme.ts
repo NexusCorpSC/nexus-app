@@ -16,8 +16,10 @@ import {
   MANUFACTURER_NAMES,
   THEME_EVENT,
   themeForVehicle,
+  usualTheme,
   type ActiveTheme,
   type Appearance,
+  type ManufacturerId,
   type ThemeId,
 } from "@/lib/themes";
 
@@ -31,7 +33,7 @@ const LINGER_MS = 10_000;
 /** Pressed on the notification: back to the usual theme for this ship. */
 const DISMISS_EVENT = "theme://dismiss";
 
-type Seat = { theme: ThemeId; className: string; name: string };
+type Seat = { theme: ManufacturerId; className: string; name: string };
 
 /**
  * Follows the appearance settings and, at the controls of a ship, the
@@ -115,7 +117,7 @@ export function useShipTheme(): void {
       }
     }
 
-    let theme: ThemeId = appearance.theme;
+    let theme: ThemeId = usualTheme(appearance, now);
     let fromSeat: Seat | null = null;
     if (appearance.mode === "ship") {
       const current = seatRef.current.seat;
@@ -147,7 +149,7 @@ export function useShipTheme(): void {
     if (announce) {
       void notify({
         kind: "info",
-        title: t("switched.title", { maker: MANUFACTURER_NAMES[announce.theme as Exclude<ThemeId, "nexus">] }),
+        title: t("switched.title", { maker: MANUFACTURER_NAMES[announce.theme] }),
         body: announce.name ? t("switched.body", { ship: announce.name }) : undefined,
         route: "/settings?section=appearance",
         action: { label: t("switched.undo"), event: DISMISS_EVENT },

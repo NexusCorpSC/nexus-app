@@ -17,7 +17,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import nexusLogo from "@/assets/nexus-logo.png";
+import { NexusLogo } from "@/components/nexus-logo";
 import { Button } from "@/components/ui";
 import { ChatMessage } from "@/components/chat/chat-message";
 import { resetDate } from "@/components/chat/chat-budget";
@@ -324,11 +324,7 @@ export function ChatView({
       >
         {messages.length === 0 && (
           <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-8 text-center text-[13px] text-nexus-muted">
-            <img
-              src={nexusLogo}
-              alt=""
-              className="size-12 drop-shadow-[0_0_18px_rgb(58_160_220/0.45)]"
-            />
+            <NexusLogo className="size-12 drop-shadow-[0_0_18px_rgb(58_160_220/0.45)]" />
             <p className="text-sm font-semibold text-nexus-white">
               {t("emptyTitle")}
             </p>

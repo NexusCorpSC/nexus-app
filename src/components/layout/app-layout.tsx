@@ -60,7 +60,7 @@ import { useNavigationTracker } from "@/hooks/use-navigation-tracker";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { cn } from "@/lib/utils";
 import { showOverlay, type OverlayLabel } from "@/lib/windows";
-import nexusLogo from "@/assets/nexus-logo.png";
+import { NexusLogo } from "@/components/nexus-logo";
 
 function open(label: OverlayLabel) {
   void showOverlay(label).catch((error) =>
@@ -73,7 +73,7 @@ const NAVIGATE_EVENT = "main://navigate";
 
 function railButtonClass(isActive: boolean) {
   return cn(
-    "relative flex w-[60px] flex-col items-center gap-1 rounded-nexus-sm border px-1 py-2 transition-colors",
+    "nexus-rail-button relative flex w-[60px] flex-col items-center gap-1 rounded-nexus-sm border px-1 py-2 transition-colors",
     isActive
       ? "border-nexus-accent/22 bg-nexus-accent/14 text-nexus-white"
       : "border-transparent text-nexus-accent/65 hover:bg-nexus-accent/8 hover:text-nexus-bright",
@@ -271,7 +271,7 @@ export default function AppLayout() {
           aria-label={t("nav.home")}
           className="mb-1 flex size-9 shrink-0 items-center justify-center rounded-nexus transition-transform hover:scale-105"
         >
-          <img src={nexusLogo} alt="" className="size-8 shrink-0" />
+          <NexusLogo className="size-8 shrink-0" />
         </NavLink>
 
         <button
@@ -294,6 +294,7 @@ export default function AppLayout() {
             to="/home"
             title={t("nav.home")}
             className={railButtonClass(isHome)}
+            data-active={isHome}
           >
             {isHome ? <ActiveRailBar /> : null}
             <House className="size-[17px]" />
@@ -317,6 +318,7 @@ export default function AppLayout() {
                 title={t(`groups.${group.id}`)}
                 onClick={() => handlePoleClick(group)}
                 className={railButtonClass(isActive)}
+                data-active={isActive}
               >
                 {isActive ? <ActiveRailBar /> : null}
                 <Icon className="size-[17px]" />
@@ -477,6 +479,7 @@ export default function AppLayout() {
       ) : null}
 
       <main ref={mainRef} className="nexus-backdrop flex-1 overflow-y-auto">
+        {isHome ? <div className="season-garland" /> : null}
         <div className="mx-auto max-w-6xl px-6 py-6 xl:px-10 xl:py-8">
           {/* By path, so that leaving a page that failed is enough to go on. */}
           <ErrorBoundary resetKey={pathname}>

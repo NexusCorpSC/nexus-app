@@ -1,3 +1,4 @@
+import { isNewYearSeason } from "@/lib/new-year";
 import type { VehicleState } from "@/lib/telemetry";
 
 /**
@@ -29,21 +30,39 @@ export const THEME_IDS = [
   "greycat",
   "kruger",
   "tumbril",
+  // The new year, for a few days: never chosen, see `usualTheme`.
+  "luminalia",
 ] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const DEFAULT_THEME: ThemeId = "nexus";
+/** The themes that are not a manufacturer's. */
+export type HouseThemeId = "nexus" | "luminalia";
+
+export type ManufacturerId = Exclude<ThemeId, HouseThemeId>;
+
+export type ChoosableThemeId = Exclude<ThemeId, "luminalia">;
+
+export const DEFAULT_THEME: ChoosableThemeId = "nexus";
+
+/** The themes offered in Settings › Appearance. */
+export const CHOOSABLE_THEMES = THEME_IDS.filter(
+  (id): id is ChoosableThemeId => id !== "luminalia",
+);
+
+export function isChoosableTheme(value: unknown): value is ChoosableThemeId {
+  return isThemeId(value) && value !== "luminalia";
+}
 
 export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === "string" && (THEME_IDS as readonly string[]).includes(value);
 }
 
 /**
- * Manufacturers' names as the game writes them, never translated. Nexus has
- * none: its label comes from the translations.
+ * Manufacturers' names as the game writes them, never translated. Nexus's
+ * own themes have none: their labels come from the translations.
  */
-export const MANUFACTURER_NAMES: Record<Exclude<ThemeId, "nexus">, string> = {
+export const MANUFACTURER_NAMES: Record<ManufacturerId, string> = {
   drake: "Drake Interplanetary",
   argo: "Argo Astronautics",
   gatac: "Gatac Manufacture",
@@ -65,7 +84,7 @@ export const MANUFACTURER_NAMES: Record<Exclude<ThemeId, "nexus">, string> = {
 };
 
 /** The signature colour of each theme, for swatches drawn outside of it. */
-export const THEME_SWATCHES: Record<ThemeId, { accent: string; tint: string }> = {
+export const THEME_SWATCHES: Record<ChoosableThemeId, { accent: string; tint: string }> = {
   nexus: { accent: "#62d4ff", tint: "#0b3a5a" },
   drake: { accent: "#ffc400", tint: "#2a2414" },
   argo: { accent: "#ff7f26", tint: "#1a1612" },
@@ -92,7 +111,7 @@ export const THEME_SWATCHES: Record<ThemeId, { accent: string; tint: string }> =
  * manufacturer. Several prefixes can lead to one theme: the Xi'an ships of
  * Aopoa come as XIAN or XNAA, and RSI's ground vehicles as RSI too.
  */
-const CLASS_PREFIXES: Record<string, ThemeId> = {
+const CLASS_PREFIXES: Record<string, ManufacturerId> = {
   DRAK: "drake",
   ARGO: "argo",
   GAMA: "gatac",
@@ -120,7 +139,7 @@ const CLASS_PREFIXES: Record<string, ThemeId> = {
  * telemetry gives a name in the game's language, empty for some vehicles.
  * Matched against the lower-cased name, longest first.
  */
-const NAME_WORDS: [string, ThemeId][] = [
+const NAME_WORDS: [string, ManufacturerId][] = [
   ["consolidated", "cnou"],
   ["roberts", "rsi"],
   ["greycat", "greycat"],
@@ -144,7 +163,7 @@ const NAME_WORDS: [string, ThemeId][] = [
 /** The theme of a vehicle's manufacturer, or null when it is not known. */
 export function themeForVehicle(
   vehicle: Pick<VehicleState, "className" | "manufacturer">,
-): ThemeId | null {
+): ManufacturerId | null {
   const prefix = vehicle.className.trim().split(/[_\s-]/, 1)[0]?.toUpperCase();
   if (prefix && prefix in CLASS_PREFIXES) return CLASS_PREFIXES[prefix];
 
@@ -178,7 +197,9 @@ export type Appearance = {
   /** `ship`: the manufacturer of the ship flown, else `theme`. */
   mode: "ship" | "fixed";
   /** The theme outside of a cockpit, or always in `fixed` mode. */
-  theme: ThemeId;
+  theme: ChoosableThemeId;
+  /** The new year dress instead of the Nexus theme, while it lasts. */
+  season: boolean;
   /** Keep the last ship's theme after leaving its seat. */
   keepLastShip: boolean;
   /** Switch at a turret or crew seat too, not only at the pilot's. */
@@ -192,11 +213,22 @@ export type Appearance = {
 export const DEFAULT_APPEARANCE: Appearance = {
   mode: "ship",
   theme: DEFAULT_THEME,
+  season: true,
   keepLastShip: true,
   anySeat: false,
   announce: true,
   effects: true,
 };
+
+/** The theme outside of a cockpit at `now`: the one chosen, or the season's. */
+export function usualTheme(
+  { theme, season }: Pick<Appearance, "theme" | "season">,
+  now: number,
+): ThemeId {
+  return theme === DEFAULT_THEME && season && isNewYearSeason(now)
+    ? "luminalia"
+    : theme;
+}
 
 /** Sets the theme on this window's document. */
 export function applyTheme({ theme, effects }: ActiveTheme): void {
