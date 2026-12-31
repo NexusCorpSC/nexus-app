@@ -242,6 +242,10 @@ composants partagés : `nexus-ticks` (cartes, modales), `nexus-primary`,
 faite à la main prend `nexus-ticks` pour suivre le thème. Origin est clair
 dans la fenêtre principale seulement (`data-window="main"`).
 
+Le thème `luminalia` (`src/season.css`) est l'habillage du nouvel an : on ne le
+choisit pas, il remplace `nexus` entre les dates de `src/lib/new-year.ts`,
+fichier partagé avec le site, sauf si l'option est décochée (`usualTheme`).
+
 Les superpositions ont leur propre cadre de HUD, dans `src/overlay-hud.css` :
 coins coupés, surface holographique, crochets, selon le mode d'opacité
 (`nexus-ov` et `nexus-ov-opaque|shaded|clear`, posés par `overlaySkin`). Les

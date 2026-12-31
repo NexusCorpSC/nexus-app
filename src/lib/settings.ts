@@ -25,6 +25,7 @@ import { isRadarContext, type RadarContext } from "@/lib/radar";
 import {
   DEFAULT_APPEARANCE,
   DEFAULT_THEME,
+  isChoosableTheme,
   isThemeId,
   type ActiveTheme,
   type Appearance,
@@ -451,7 +452,7 @@ export async function getAppearance(): Promise<Appearance> {
   const stored = await store.get<Partial<Record<keyof Appearance, unknown>>>(
     KEY_APPEARANCE,
   );
-  const flag = (key: "keepLastShip" | "anySeat" | "announce" | "effects") =>
+  const flag = (key: "season" | "keepLastShip" | "anySeat" | "announce" | "effects") =>
     typeof stored?.[key] === "boolean"
       ? (stored[key] as boolean)
       : DEFAULT_APPEARANCE[key];
@@ -460,7 +461,10 @@ export async function getAppearance(): Promise<Appearance> {
       stored?.mode === "ship" || stored?.mode === "fixed"
         ? stored.mode
         : DEFAULT_APPEARANCE.mode,
-    theme: isThemeId(stored?.theme) ? stored.theme : DEFAULT_APPEARANCE.theme,
+    theme: isChoosableTheme(stored?.theme)
+      ? stored.theme
+      : DEFAULT_APPEARANCE.theme,
+    season: flag("season"),
     keepLastShip: flag("keepLastShip"),
     anySeat: flag("anySeat"),
     announce: flag("announce"),

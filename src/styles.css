@@ -4,6 +4,7 @@
 @import "./theme-variants.css";
 @import "./overlay-hud.css";
 @import "./overlay-buttons.css";
+@import "./season.css";
 
 /*
  * Nexus palette. The values are derived from the seeds of the active theme

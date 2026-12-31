@@ -17,6 +17,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { NewYearGreeting } from "@/components/season/new-year-greeting";
+import { useDocumentTheme } from "@/hooks/use-document-theme";
 import { getLocale } from "@/i18n/locale";
 import { useAuth } from "@/auth/auth-context";
 import { Button, Card, Kbd, SectionTitle } from "@/components/ui";
@@ -97,6 +99,9 @@ export default function HomePage() {
   const t = useTranslations("Home");
   const { user, loading } = useAuth();
   const signedIn = Boolean(user);
+  const newYear = useDocumentTheme() === "luminalia";
+  const greeting = user ? t("greeting", { name: user.name }) : t("welcome");
+  const intro = <p className="mt-1 text-sm text-nexus-muted">{t("intro")}</p>;
 
   const [shortcuts, setShortcuts] = useState<Shortcuts>(DEFAULT_SHORTCUTS);
   const [version, setVersion] = useState<string | null>(null);
@@ -109,16 +114,20 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="flex flex-col gap-7">
+    <div className="season-home flex flex-col gap-7">
       <header className="flex items-end justify-between gap-4">
-        <div>
-          <h1 className="nexus-title font-display text-[30px] leading-tight font-bold text-nexus-white">
-            {user ? t("greeting", { name: user.name }) : t("welcome")}
-          </h1>
-          <p className="mt-1 text-sm text-nexus-muted">
-            {t("intro")}
-          </p>
-        </div>
+        {newYear ? (
+          <NewYearGreeting name={user?.name ?? null} greeting={greeting}>
+            {intro}
+          </NewYearGreeting>
+        ) : (
+          <div>
+            <h1 className="nexus-title font-display text-[30px] leading-tight font-bold text-nexus-white">
+              {greeting}
+            </h1>
+            {intro}
+          </div>
+        )}
         {version ? (
           <span className="rounded-full border border-nexus-accent/14 bg-nexus-accent/8 px-2.5 py-1 font-mono text-[11px] text-nexus-accent/70">
             v{version}

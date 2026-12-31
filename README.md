@@ -124,7 +124,8 @@ d'après la télémétrie : jaune et angles vifs pour Drake, orange pour Argo,
 violet pour Gatac, champagne pour Origin… dix-huit constructeurs en tout, et
 toutes les fenêtres changent ensemble. Réglages dans **Paramètres › Apparence**
 : garder le thème du dernier vaisseau, basculer aussi en tourelle, ou choisir
-un thème fixe.
+un thème fixe. Au nouvel an, un habillage aux lampes de Luminalia remplace le thème
+Nexus pour quelques jours ; il se désactive au même endroit.
 
 Certains constructeurs changent aussi de forme et de matière : Origin passe
 en marbre clair, bleu et filets d'or ; Gatac en géométrie à coins coupés et

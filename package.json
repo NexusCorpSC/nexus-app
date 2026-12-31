@@ -1,7 +1,7 @@
 {
   "name": "nexus-app",
   "private": true,
-  "version": "0.69.0",
+  "version": "0.70.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.213",
+    "@fontsource/bai-jamjuree": "^6.0.2",
     "@fontsource/chakra-petch": "^5.3.1",
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/ibm-plex-sans": "^5.3.1",

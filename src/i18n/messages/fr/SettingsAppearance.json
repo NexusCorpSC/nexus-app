@@ -16,6 +16,8 @@
   },
   "options": {
     "title": "Options",
+    "season": "Habillage du nouvel an",
+    "seasonHint": "Jusqu'au 11 janvier, à la place du thème Nexus. Les couleurs du vaisseau piloté gardent la priorité.",
     "keepLastShip": "Garder le thème du dernier vaisseau en le quittant",
     "keepLastShipHint": "Sinon, l'interface revient au thème choisi dix secondes après avoir quitté le siège.",
     "anySeat": "Basculer aussi en tourelle et aux postes d'équipage",
@@ -31,5 +33,6 @@
     "body": "Aux commandes : {ship}.",
     "undo": "Garder le thème habituel"
   },
-  "chip": "Couleurs de {maker} : modifier l'apparence"
+  "chip": "Couleurs de {maker} : modifier l'apparence",
+  "seasonChip": "Habillage du nouvel an : modifier l'apparence"
 }
